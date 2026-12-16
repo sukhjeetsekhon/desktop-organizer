@@ -73,6 +73,7 @@
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
                         <Button
                             x:Name="SearchToggleButton"
+                            AutomationProperties.Name="Search Panel &amp; Subfolders"
                             Click="SearchToggleButton_Click"
                             Background="Transparent"
                             BorderThickness="0"
@@ -82,6 +83,7 @@
                         </Button>
                         <Button
                             x:Name="RollUpButton"
+                            AutomationProperties.Name="Collapse / Expand"
                             Click="RollUpButton_Click"
                             Background="Transparent"
                             BorderThickness="0"
@@ -91,6 +93,7 @@
                         </Button>
                         <Button
                             x:Name="SettingsButton"
+                            AutomationProperties.Name="Customize Panel"
                             Click="SettingsButton_Click"
                             Background="Transparent"
                             BorderThickness="0"
