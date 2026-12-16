@@ -47,7 +47,22 @@ public sealed partial class PanelSettingsFlyout : UserControl
         _onDeletePanel = onDeletePanel;
 
         InitializeComponent();
+        ConfigureSliderRanges();
         LoadFromConfig();
+    }
+
+    private void ConfigureSliderRanges()
+    {
+        InfillOpacitySlider.Maximum = 1; InfillOpacitySlider.Minimum = 0;
+        HeaderOpacitySlider.Maximum = 1; HeaderOpacitySlider.Minimum = 0;
+        ImageOpacitySlider.Maximum = 1; ImageOpacitySlider.Minimum = 0;
+        BorderThicknessSlider.Maximum = 6; BorderThicknessSlider.Minimum = 0;
+        CornerRadiusSlider.Maximum = 28; CornerRadiusSlider.Minimum = 0;
+        ShadowOpacitySlider.Maximum = 1; ShadowOpacitySlider.Minimum = 0;
+        ShadowBlurSlider.Maximum = 48; ShadowBlurSlider.Minimum = 0;
+        ShadowOffsetYSlider.Maximum = 24; ShadowOffsetYSlider.Minimum = -20;
+        IconSizeSlider.Maximum = 96; IconSizeSlider.Minimum = 24;
+        FontSizeSlider.Maximum = 18; FontSizeSlider.Minimum = 9;
     }
 
     private void LoadFromConfig()

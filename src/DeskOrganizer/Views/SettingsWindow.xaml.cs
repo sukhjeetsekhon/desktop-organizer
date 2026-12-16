@@ -36,6 +36,8 @@ public sealed partial class SettingsWindow : Window
         AppWindow.Resize(new SizeInt32(540, 560));
 
         _isLoading = true;
+        SnapThresholdSlider.Maximum = 24;
+        SnapThresholdSlider.Minimum = 4;
         StartupToggle.IsOn = _startupService.IsEnabled();
         DoubleClickToggle.IsOn = _config.DoubleClickDesktopToToggle;
         SnapToggle.IsOn = _config.MagneticSnapping;
