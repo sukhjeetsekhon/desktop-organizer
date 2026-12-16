@@ -10,6 +10,7 @@
         x:Name="RootContainer"
         Background="Transparent"
         Padding="10"
+        PointerPressed="RootContainer_PointerPressed"
         PointerEntered="RootContainer_PointerEntered"
         PointerExited="RootContainer_PointerExited"
         KeyDown="RootContainer_KeyDown">
@@ -33,13 +34,17 @@
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
-                <!-- Optional Custom Background Image -->
-                <Image
-                    x:Name="BackgroundImage"
+                <!-- Optional Custom Background Image & Infill Tint -->
+                <Border
+                    x:Name="BackgroundImageClip"
                     Grid.RowSpan="5"
-                    Stretch="UniformToFill"
-                    Opacity="0.45"
-                    Visibility="Collapsed" />
+                    CornerRadius="12"
+                    Visibility="Collapsed">
+                    <Image
+                        x:Name="BackgroundImage"
+                        Stretch="UniformToFill"
+                        Opacity="0.45" />
+                </Border>
 
                 <!-- Draggable Header / Titlebar -->
                 <Grid
@@ -183,7 +188,7 @@
                     </Button>
                 </Grid>
 
-                <!-- Subfolder Breadcrumb Bar -->
+                <!-- Subfolder Navigation & Breadcrumb Bar -->
                 <Grid
                     x:Name="BreadcrumbBar"
                     Grid.Row="3"
@@ -192,11 +197,33 @@
                     Visibility="Collapsed">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <Button
-                        x:Name="UpFolderButton"
+                        x:Name="BackNavButton"
                         Grid.Column="0"
+                        Click="BackNavButton_Click"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Padding="6,2"
+                        ToolTipService.ToolTip="Back (Alt+Left)">
+                        <FontIcon Glyph="&#xE72B;" FontSize="11" Foreground="#E2E8F0" />
+                    </Button>
+                    <Button
+                        x:Name="ForwardNavButton"
+                        Grid.Column="1"
+                        Click="ForwardNavButton_Click"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Padding="6,2"
+                        ToolTipService.ToolTip="Forward (Alt+Right)">
+                        <FontIcon Glyph="&#xE72A;" FontSize="11" Foreground="#E2E8F0" />
+                    </Button>
+                    <Button
+                        x:Name="UpFolderButton"
+                        Grid.Column="2"
                         Click="UpFolderButton_Click"
                         Background="Transparent"
                         BorderThickness="0"
@@ -205,13 +232,16 @@
                         ToolTipService.ToolTip="Up to parent folder">
                         <FontIcon Glyph="&#xE74A;" FontSize="11" Foreground="#E2E8F0" />
                     </Button>
-                    <TextBlock
-                        x:Name="BreadcrumbText"
-                        Grid.Column="1"
-                        Foreground="#CBD5E1"
-                        FontSize="11.5"
-                        VerticalAlignment="Center"
-                        TextTrimming="CharacterEllipsis" />
+                    <ScrollViewer
+                        Grid.Column="3"
+                        HorizontalScrollBarVisibility="Hidden"
+                        VerticalScrollBarVisibility="Disabled">
+                        <StackPanel
+                            x:Name="BreadcrumbSegmentsPanel"
+                            Orientation="Horizontal"
+                            Spacing="2"
+                            VerticalAlignment="Center" />
+                    </ScrollViewer>
                 </Grid>
 
                 <!-- Panel Content Area -->

@@ -50,10 +50,18 @@ public sealed partial class FrameWindow : Window
     private SpriteVisual? _shadowVisual;
     private DropShadow? _dropShadow;
 
+    private sealed class TabNavigationState
+    {
+        public string? CurrentPath { get; set; }
+        public Stack<string?> BackStack { get; } = new();
+        public Stack<string?> ForwardStack { get; } = new();
+    }
+
     private readonly ObservableCollection<FrameItemViewModel> _items = [];
-    private string? _currentSubfolderPath;
+    private readonly Dictionary<string, TabNavigationState> _tabNavStates = new();
     private CancellationTokenSource? _iconLoadCts;
     private CancellationTokenSource? _searchCts;
+    private string? _loadedBgImagePath;
 
     private bool _isDragging;
     private POINT _dragStartScreen;
@@ -226,6 +234,7 @@ public sealed partial class FrameWindow : Window
         PanelBorder.BorderBrush = new SolidColorBrush(ParseColor(style.BorderColor, 1.0));
         PanelBorder.BorderThickness = new Thickness(style.BorderThickness);
         PanelBorder.CornerRadius = new CornerRadius(style.CornerRadius);
+        BackgroundImageClip.CornerRadius = new CornerRadius(style.CornerRadius);
 
         var labelBrush = new SolidColorBrush(ParseColor(style.LabelColor, 1.0));
         var safeFontSize = Math.Max(6.0, style.FontSize);
@@ -239,7 +248,6 @@ public sealed partial class FrameWindow : Window
 
         if (!string.IsNullOrWhiteSpace(style.BackgroundImagePath) && File.Exists(style.BackgroundImagePath))
         {
-            BackgroundImage.Source = new BitmapImage(new Uri(style.BackgroundImagePath));
             BackgroundImage.Opacity = style.ImageOpacity;
             BackgroundImage.Stretch = style.ImageStretch switch
             {
@@ -248,11 +256,121 @@ public sealed partial class FrameWindow : Window
                 BackgroundImageStretch.None => Stretch.None,
                 _ => Stretch.UniformToFill
             };
-            BackgroundImage.Visibility = Visibility.Visible;
+            BackgroundImageClip.Visibility = Visibility.Visible;
+
+            if (!string.Equals(_loadedBgImagePath, style.BackgroundImagePath, StringComparison.OrdinalIgnoreCase))
+            {
+                _loadedBgImagePath = style.BackgroundImagePath;
+                _ = LoadBackgroundImageAsync(style.BackgroundImagePath);
+            }
         }
         else
         {
-            BackgroundImage.Visibility = Visibility.Collapsed;
+            _loadedBgImagePath = null;
+            BackgroundImage.Source = null;
+            BackgroundImageClip.Visibility = Visibility.Collapsed;
+        }
+    }
+
+    private async Task LoadBackgroundImageAsync(string path)
+    {
+        try
+        {
+            using var fs = File.OpenRead(path);
+            using var ras = fs.AsRandomAccessStream();
+            var bitmap = new BitmapImage();
+            await bitmap.SetSourceAsync(ras);
+            if (string.Equals(_loadedBgImagePath, path, StringComparison.OrdinalIgnoreCase))
+            {
+                BackgroundImage.Source = bitmap;
+            }
+        }
+        catch
+        {
+            // Ignore unreadable/corrupt image files
+        }
+    }
+
+    private TabNavigationState GetNavState(TabConfig tab)
+    {
+        if (!_tabNavStates.TryGetValue(tab.TabId, out var state))
+        {
+            state = new TabNavigationState();
+            _tabNavStates[tab.TabId] = state;
+        }
+        return state;
+    }
+
+    private void NavigateTo(string? targetPath)
+    {
+        var tab = GetActiveTab();
+        if (tab is null) return;
+
+        var nav = GetNavState(tab);
+        var current = nav.CurrentPath;
+        if (string.Equals(current, targetPath, StringComparison.OrdinalIgnoreCase)) return;
+
+        nav.BackStack.Push(current);
+        nav.ForwardStack.Clear();
+        nav.CurrentPath = targetPath;
+        LoadActiveTabItems();
+    }
+
+    private void GoBack()
+    {
+        var tab = GetActiveTab();
+        if (tab is null) return;
+
+        var nav = GetNavState(tab);
+        if (nav.BackStack.Count == 0) return;
+
+        nav.ForwardStack.Push(nav.CurrentPath);
+        nav.CurrentPath = nav.BackStack.Pop();
+        LoadActiveTabItems();
+    }
+
+    private void GoForward()
+    {
+        var tab = GetActiveTab();
+        if (tab is null) return;
+
+        var nav = GetNavState(tab);
+        if (nav.ForwardStack.Count == 0) return;
+
+        nav.BackStack.Push(nav.CurrentPath);
+        nav.CurrentPath = nav.ForwardStack.Pop();
+        LoadActiveTabItems();
+    }
+
+    private void GoUp()
+    {
+        var tab = GetActiveTab();
+        if (tab is null) return;
+
+        var nav = GetNavState(tab);
+        if (string.IsNullOrWhiteSpace(nav.CurrentPath)) return;
+
+        if (tab.TabType == TabType.VirtualGroup)
+        {
+            var parent = Directory.GetParent(nav.CurrentPath)?.FullName;
+            // If we're at the first folder navigated from the virtual group, go back to virtual root (null)
+            NavigateTo(parent is not null && nav.BackStack.Any(p => p is not null) ? parent : null);
+            return;
+        }
+
+        var parentDir = Directory.GetParent(nav.CurrentPath)?.FullName;
+        if (string.IsNullOrWhiteSpace(parentDir) ||
+            string.Equals(nav.CurrentPath, tab.FolderPath, StringComparison.OrdinalIgnoreCase))
+        {
+            NavigateTo(null);
+        }
+        else if (string.Equals(parentDir, tab.FolderPath, StringComparison.OrdinalIgnoreCase))
+        {
+            NavigateTo(null);
+        }
+        else
+        {
+            NavigateTo(parentDir);
         }
     }
 
@@ -289,7 +407,6 @@ public sealed partial class FrameWindow : Window
             btn.Click += (_, _) =>
             {
                 _config.ActiveTabIndex = index;
-                _currentSubfolderPath = null;
                 BuildTabs();
                 RefreshCurrentView();
                 _onConfigChanged();
@@ -361,9 +478,9 @@ public sealed partial class FrameWindow : Window
         deleteItem.Click += (_, _) =>
         {
             if (_config.Tabs.Count <= 1) return;
+            _tabNavStates.Remove(tab.TabId);
             _config.Tabs.RemoveAt(index);
             _config.ActiveTabIndex = Math.Clamp(_config.ActiveTabIndex, 0, _config.Tabs.Count - 1);
-            _currentSubfolderPath = null;
             BuildTabs();
             RefreshCurrentView();
             _onConfigChanged();
@@ -398,10 +515,12 @@ public sealed partial class FrameWindow : Window
             return;
         }
 
-        if (tab.TabType == TabType.VirtualGroup)
+        var nav = GetNavState(tab);
+
+        if (tab.TabType == TabType.VirtualGroup && string.IsNullOrWhiteSpace(nav.CurrentPath))
         {
             _watcherService.Watch(null);
-            BreadcrumbBar.Visibility = Visibility.Collapsed;
+            UpdateNavigationBar(tab, nav);
             ItemsGrid.CanReorderItems = true;
 
             foreach (var item in tab.Items.OrderBy(x => x.SortOrder))
@@ -414,21 +533,17 @@ public sealed partial class FrameWindow : Window
 
         ItemsGrid.CanReorderItems = false;
 
-        var activeFolder = !string.IsNullOrWhiteSpace(_currentSubfolderPath) && Directory.Exists(_currentSubfolderPath)
-            ? _currentSubfolderPath
+        var activeFolder = !string.IsNullOrWhiteSpace(nav.CurrentPath) && Directory.Exists(nav.CurrentPath)
+            ? nav.CurrentPath
             : tab.FolderPath;
 
-        if (!string.IsNullOrWhiteSpace(_currentSubfolderPath) &&
-            !string.Equals(activeFolder, tab.FolderPath, StringComparison.OrdinalIgnoreCase))
+        if (!string.IsNullOrWhiteSpace(nav.CurrentPath) && !Directory.Exists(nav.CurrentPath))
         {
-            BreadcrumbBar.Visibility = Visibility.Visible;
-            BreadcrumbText.Text = Path.GetRelativePath(tab.FolderPath, activeFolder);
+            nav.CurrentPath = null;
+            activeFolder = tab.FolderPath;
         }
-        else
-        {
-            _currentSubfolderPath = null;
-            BreadcrumbBar.Visibility = Visibility.Collapsed;
-        }
+
+        UpdateNavigationBar(tab, nav);
 
         if (string.IsNullOrWhiteSpace(activeFolder) || !Directory.Exists(activeFolder))
         {
@@ -476,6 +591,82 @@ public sealed partial class FrameWindow : Window
         }
 
         _ = LoadIconsAsync(_items.ToList(), ct);
+    }
+
+    private void UpdateNavigationBar(TabConfig tab, TabNavigationState nav)
+    {
+        var hasPath = !string.IsNullOrWhiteSpace(nav.CurrentPath);
+        var hasHistory = nav.BackStack.Count > 0 || nav.ForwardStack.Count > 0;
+        if (!hasPath && !hasHistory)
+        {
+            BreadcrumbBar.Visibility = Visibility.Collapsed;
+            return;
+        }
+
+        BreadcrumbBar.Visibility = Visibility.Visible;
+        BackNavButton.IsEnabled = nav.BackStack.Count > 0;
+        ForwardNavButton.IsEnabled = nav.ForwardStack.Count > 0;
+        UpFolderButton.IsEnabled = hasPath;
+
+        BreadcrumbSegmentsPanel.Children.Clear();
+        AddBreadcrumbSegment(tab.Title, null, isCurrent: !hasPath);
+
+        if (hasPath)
+        {
+            var current = nav.CurrentPath!;
+            if (tab.TabType == TabType.FolderPortal &&
+                !string.IsNullOrWhiteSpace(tab.FolderPath) &&
+                current.StartsWith(tab.FolderPath, StringComparison.OrdinalIgnoreCase))
+            {
+                var rel = Path.GetRelativePath(tab.FolderPath, current);
+                var parts = rel.Split(Path.DirectorySeparatorChar, StringSplitOptions.RemoveEmptyEntries);
+                var running = tab.FolderPath;
+                for (var i = 0; i < parts.Length; i++)
+                {
+                    running = Path.Combine(running, parts[i]);
+                    var target = running;
+                    AddBreadcrumbSeparator();
+                    AddBreadcrumbSegment(parts[i], target, isCurrent: i == parts.Length - 1);
+                }
+            }
+            else
+            {
+                AddBreadcrumbSeparator();
+                var name = Path.GetFileName(current);
+                AddBreadcrumbSegment(string.IsNullOrEmpty(name) ? current : name, current, isCurrent: true);
+            }
+        }
+    }
+
+    private void AddBreadcrumbSeparator()
+    {
+        BreadcrumbSegmentsPanel.Children.Add(new TextBlock
+        {
+            Text = "›",
+            Foreground = new SolidColorBrush(Color.FromArgb(140, 203, 213, 225)),
+            FontSize = 11.5,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(2, 0, 2, 0)
+        });
+    }
+
+    private void AddBreadcrumbSegment(string label, string? targetPath, bool isCurrent)
+    {
+        var btn = new Button
+        {
+            Content = label,
+            FontSize = 11.5,
+            Padding = new Thickness(5, 1, 5, 1),
+            Background = new SolidColorBrush(Colors.Transparent),
+            BorderThickness = new Thickness(0),
+            IsEnabled = !isCurrent,
+            Foreground = new SolidColorBrush(isCurrent ? Colors.White : Color.FromArgb(200, 203, 213, 225))
+        };
+        if (!isCurrent)
+        {
+            btn.Click += (_, _) => NavigateTo(targetPath);
+        }
+        BreadcrumbSegmentsPanel.Children.Add(btn);
     }
 
     private FrameItemViewModel CreateItemVm(FrameItem model) => new(model)
@@ -546,9 +737,46 @@ public sealed partial class FrameWindow : Window
         }
     }
 
+    private void RootContainer_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        var props = e.GetCurrentPoint(RootContainer).Properties;
+        if (props.IsXButton1Pressed)
+        {
+            GoBack();
+            e.Handled = true;
+        }
+        else if (props.IsXButton2Pressed)
+        {
+            GoForward();
+            e.Handled = true;
+        }
+    }
+
     private void RootContainer_KeyDown(object sender, KeyRoutedEventArgs e)
     {
         if (SearchBar.Visibility == Visibility.Visible) return;
+
+        var alt = WinUIInput.GetKeyStateForCurrentThread(VirtualKey.Menu)
+            .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+        if (alt && e.Key == VirtualKey.Left)
+        {
+            GoBack();
+            e.Handled = true;
+            return;
+        }
+        if (alt && e.Key == VirtualKey.Right)
+        {
+            GoForward();
+            e.Handled = true;
+            return;
+        }
+        if (e.Key == VirtualKey.Back)
+        {
+            GoUp();
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key >= VirtualKey.A && e.Key <= VirtualKey.Z || e.Key >= VirtualKey.Number0 && e.Key <= VirtualKey.Number9)
         {
             SearchBar.Visibility = Visibility.Visible;
@@ -633,7 +861,6 @@ public sealed partial class FrameWindow : Window
 
         if (added)
         {
-            _currentSubfolderPath = null;
             BuildTabs();
             RefreshCurrentView();
             _onConfigChanged();
@@ -659,7 +886,8 @@ public sealed partial class FrameWindow : Window
         if (tab is null) return;
 
         var items = await e.DataView.GetStorageItemsAsync();
-        if (await _dragDropService.DropIntoTabAsync(tab, _currentSubfolderPath, items))
+        var nav = GetNavState(tab);
+        if (await _dragDropService.DropIntoTabAsync(tab, nav.CurrentPath, items))
         {
             _onConfigChanged();
             RefreshCurrentView();
@@ -750,24 +978,11 @@ public sealed partial class FrameWindow : Window
         }
     }
 
-    private void UpFolderButton_Click(object sender, RoutedEventArgs e)
-    {
-        var tab = GetActiveTab();
-        if (tab is null || string.IsNullOrWhiteSpace(_currentSubfolderPath)) return;
+    private void BackNavButton_Click(object sender, RoutedEventArgs e) => GoBack();
 
-        var parent = Directory.GetParent(_currentSubfolderPath)?.FullName;
-        if (string.IsNullOrWhiteSpace(parent) ||
-            string.Equals(_currentSubfolderPath, tab.FolderPath, StringComparison.OrdinalIgnoreCase))
-        {
-            _currentSubfolderPath = null;
-        }
-        else
-        {
-            _currentSubfolderPath = parent;
-        }
+    private void ForwardNavButton_Click(object sender, RoutedEventArgs e) => GoForward();
 
-        LoadActiveTabItems();
-    }
+    private void UpFolderButton_Click(object sender, RoutedEventArgs e) => GoUp();
 
     private void AddTabButton_Click(object sender, RoutedEventArgs e)
     {
@@ -789,7 +1004,6 @@ public sealed partial class FrameWindow : Window
                 FolderPath = folder.Path
             });
             _config.ActiveTabIndex = _config.Tabs.Count - 1;
-            _currentSubfolderPath = null;
             BuildTabs();
             RefreshCurrentView();
             _onConfigChanged();
@@ -804,7 +1018,6 @@ public sealed partial class FrameWindow : Window
                 TabType = TabType.VirtualGroup
             });
             _config.ActiveTabIndex = _config.Tabs.Count - 1;
-            _currentSubfolderPath = null;
             BuildTabs();
             RefreshCurrentView();
             _onConfigChanged();
@@ -894,7 +1107,7 @@ public sealed partial class FrameWindow : Window
 
         var tab = GetActiveTab();
         if (vm.IsFolder &&
-            tab?.TabType == TabType.FolderPortal &&
+            tab is not null &&
             _config.SubfolderNavMode == SubfolderNavMode.NavigateInTab)
         {
             if (SearchBar.Visibility == Visibility.Visible)
@@ -902,8 +1115,7 @@ public sealed partial class FrameWindow : Window
                 SearchBox.Text = string.Empty;
                 SearchBar.Visibility = Visibility.Collapsed;
             }
-            _currentSubfolderPath = vm.Path;
-            LoadActiveTabItems();
+            NavigateTo(vm.Path);
             return;
         }
 
