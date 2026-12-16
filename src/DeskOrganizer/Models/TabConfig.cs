@@ -1,0 +1,19 @@
+namespace DeskOrganizer.Models;
+
+public enum TabType
+{
+    FolderPortal,
+    VirtualGroup
+}
+
+/// <summary>
+/// Represents a single tab within a desktop panel.
+/// </summary>
+public sealed class TabConfig
+{
+    public string TabId { get; set; } = Guid.NewGuid().ToString("N");
+    public string Title { get; set; } = "New Tab";
+    public TabType TabType { get; set; } = TabType.FolderPortal;
+    public string FolderPath { get; set; } = string.Empty;
+    public List<FrameItem> Items { get; set; } = [];
+}
