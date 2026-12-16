@@ -1106,7 +1106,7 @@ public sealed partial class FrameWindow : Window
             return;
 
         var tab = GetActiveTab();
-        if (vm.IsFolder &&
+        if ((vm.IsFolder || Directory.Exists(vm.Path)) &&
             tab is not null &&
             _config.SubfolderNavMode == SubfolderNavMode.NavigateInTab)
         {

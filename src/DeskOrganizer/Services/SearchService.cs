@@ -65,10 +65,11 @@ public sealed class SearchService
                 var enumOptions = new EnumerationOptions
                 {
                     RecurseSubdirectories = true,
+                    MaxRecursionDepth = 10,
                     IgnoreInaccessible = true,
                     AttributesToSkip = showHidden
-                        ? FileAttributes.ReparsePoint
-                        : FileAttributes.Hidden | FileAttributes.System | FileAttributes.ReparsePoint
+                        ? FileAttributes.None
+                        : FileAttributes.Hidden | FileAttributes.System
                 };
 
                 try
