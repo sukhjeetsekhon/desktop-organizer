@@ -1,5 +1,6 @@
 using DeskOrganizer.Services;
 using DeskOrganizer.Views;
+using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml;
 
 namespace DeskOrganizer;
@@ -11,6 +12,7 @@ public partial class App : Application
     private ConfigService? _configService;
     private StartupService? _startupService;
     private FrameManager? _frameManager;
+    private DesktopHookService? _hookService;
     private TrayIconHost? _trayIconHost;
 
     public App()
@@ -31,11 +33,17 @@ public partial class App : Application
         var config = _configService.Load();
 
         _startupService = new StartupService();
-        // Sync Windows Run-on-Startup registry entry with config on launch
         _startupService.SetEnabled(config.RunOnStartup);
 
         _frameManager = new FrameManager(_configService, config);
         _frameManager.InitializePanels();
+
+        var uiQueue = DispatcherQueue.GetForCurrentThread();
+        _hookService = new DesktopHookService(
+            onToggleAll: () => uiQueue.TryEnqueue(() => _frameManager.ToggleAllPanels()),
+            onPeekToggle: () => uiQueue.TryEnqueue(() => _frameManager.TogglePeek()),
+            onSwitchPage: delta => uiQueue.TryEnqueue(() => _frameManager.SwitchPage(delta)),
+            isDoubleClickEnabled: () => config.DoubleClickDesktopToToggle);
 
         _trayIconHost = new TrayIconHost(
             onNewPanel: () => _frameManager.CreateNewPanel(),
@@ -49,6 +57,7 @@ public partial class App : Application
             },
             onExit: () =>
             {
+                _hookService?.Dispose();
                 _trayIconHost?.Dispose();
                 _frameManager?.Dispose();
                 _singleInstanceMutex?.ReleaseMutex();

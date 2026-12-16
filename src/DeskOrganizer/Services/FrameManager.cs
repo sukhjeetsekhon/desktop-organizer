@@ -1,17 +1,22 @@
 using DeskOrganizer.Models;
 using DeskOrganizer.Views;
+using Windows.Graphics;
 
 namespace DeskOrganizer.Services;
 
 /// <summary>
-/// Manages the lifecycle of all open desktop panel windows, persistence, and global visibility.
+/// Manages all open desktop panel windows, magnetic snapping, Desktop Pages, Peek, and persistence.
 /// </summary>
 public sealed class FrameManager : IDisposable
 {
     private readonly ConfigService _configService;
     private readonly AppConfig _config;
     private readonly ShellService _shellService = new();
+    private readonly SearchService _searchService = new();
+    private readonly DragDropService _dragDropService = new();
+    private readonly VirtualDesktopService _virtualDesktopService = new();
     private readonly List<FrameWindow> _windows = [];
+    private bool _isPeeking;
 
     public FrameManager(ConfigService configService, AppConfig config)
     {
@@ -59,29 +64,87 @@ public sealed class FrameManager : IDisposable
         return SpawnPanel(panelConfig);
     }
 
+    public void DeletePanel(FrameWindow window)
+    {
+        _windows.Remove(window);
+        _config.Panels.Remove(window.Config);
+        SaveConfig();
+        window.Close();
+    }
+
+    public void SwitchPage(int delta)
+    {
+        var nextPage = Math.Max(0, _config.ActivePageIndex + delta);
+        if (nextPage == _config.ActivePageIndex) return;
+
+        _config.ActivePageIndex = nextPage;
+        foreach (var win in _windows.ToList())
+        {
+            win.Close();
+        }
+        _windows.Clear();
+
+        InitializePanels();
+        SaveConfig();
+    }
+
     public void ToggleAllPanels()
     {
         _config.PanelsHidden = !_config.PanelsHidden;
         foreach (var win in _windows)
         {
             if (_config.PanelsHidden)
-            {
                 win.AppWindow.Hide();
-            }
             else
-            {
                 win.AppWindow.Show();
-            }
         }
         SaveConfig();
     }
 
-    public void SetPeek(bool peek)
+    public void TogglePeek()
     {
+        _isPeeking = !_isPeeking;
         foreach (var win in _windows)
         {
-            win.SetPeek(peek);
+            if (_isPeeking && _config.PanelsHidden)
+                win.AppWindow.Show();
+            else if (!_isPeeking && _config.PanelsHidden)
+                win.AppWindow.Hide();
+
+            win.SetPeek(_isPeeking);
         }
+    }
+
+    public PointInt32 SnapPosition(FrameWindow moving, int desiredX, int desiredY)
+    {
+        if (!_config.MagneticSnapping) return new PointInt32(desiredX, desiredY);
+
+        var threshold = (int)_config.SnapThreshold;
+        var w = moving.AppWindow.Size.Width;
+        var h = moving.AppWindow.Size.Height;
+
+        int snappedX = desiredX;
+        int snappedY = desiredY;
+
+        foreach (var other in _windows)
+        {
+            if (ReferenceEquals(other, moving)) continue;
+
+            var ox = other.AppWindow.Position.X;
+            var oy = other.AppWindow.Position.Y;
+            var ow = other.AppWindow.Size.Width;
+            var oh = other.AppWindow.Size.Height;
+
+            if (Math.Abs(desiredX - (ox + ow)) <= threshold) snappedX = ox + ow;
+            else if (Math.Abs((desiredX + w) - ox) <= threshold) snappedX = ox - w;
+            else if (Math.Abs(desiredX - ox) <= threshold) snappedX = ox;
+
+            if (Math.Abs(desiredY - (oy + oh)) <= threshold) snappedY = oy + oh;
+            else if (Math.Abs((desiredY + h) - oy) <= threshold) snappedY = oy - h;
+            else if (Math.Abs(desiredY - oy) <= threshold) snappedY = oy;
+        }
+
+        return new PointInt32(snappedX, snappedY);
     }
 
     public void SaveConfig() => _configService.Save(_config);
@@ -103,7 +166,16 @@ public sealed class FrameManager : IDisposable
 
     private FrameWindow SpawnPanel(PanelConfig panelConfig)
     {
-        var win = new FrameWindow(panelConfig, _shellService, SaveConfig);
+        var win = new FrameWindow(
+            panelConfig,
+            _shellService,
+            _searchService,
+            _dragDropService,
+            _virtualDesktopService,
+            SnapPosition,
+            DeletePanel,
+            SaveConfig);
+
         _windows.Add(win);
         if (!_config.PanelsHidden)
         {

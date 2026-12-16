@@ -13,21 +13,30 @@ using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
+using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
+using Windows.Storage;
 using Windows.Storage.Pickers;
+using Windows.System;
 using Windows.UI;
 using WinRT.Interop;
+using WinUIInput = Microsoft.UI.Input.InputKeyboardSource;
 
 namespace DeskOrganizer.Views;
 
 /// <summary>
 /// Frameless, desktop-pinned organizer panel window supporting tabs, live folder watching,
-/// real Windows Shell icons/context menus, subfolder navigation, and custom styling.
+/// real Windows Shell icons/context menus, subfolder search, Explorer drag-and-drop, and Fences behaviors.
 /// </summary>
 public sealed partial class FrameWindow : Window
 {
     private readonly PanelConfig _config;
     private readonly ShellService _shellService;
+    private readonly SearchService _searchService;
+    private readonly DragDropService _dragDropService;
+    private readonly VirtualDesktopService _virtualDesktopService;
+    private readonly Func<FrameWindow, int, int, PointInt32> _snapPosition;
+    private readonly Action<FrameWindow> _onDeletePanel;
     private readonly Action _onConfigChanged;
     private readonly Win32WindowHelper _win32Helper;
     private readonly FolderWatcherService _watcherService;
@@ -36,16 +45,31 @@ public sealed partial class FrameWindow : Window
     private readonly ObservableCollection<FrameItemViewModel> _items = [];
     private string? _currentSubfolderPath;
     private CancellationTokenSource? _iconLoadCts;
+    private CancellationTokenSource? _searchCts;
 
     private bool _isDragging;
     private POINT _dragStartScreen;
     private PointInt32 _dragStartWindowPos;
     private double _expandedHeight;
+    private bool _hoverExpanded;
 
-    public FrameWindow(PanelConfig config, ShellService shellService, Action onConfigChanged)
+    public FrameWindow(
+        PanelConfig config,
+        ShellService shellService,
+        SearchService searchService,
+        DragDropService dragDropService,
+        VirtualDesktopService virtualDesktopService,
+        Func<FrameWindow, int, int, PointInt32> snapPosition,
+        Action<FrameWindow> onDeletePanel,
+        Action onConfigChanged)
     {
         _config = config;
         _shellService = shellService;
+        _searchService = searchService;
+        _dragDropService = dragDropService;
+        _virtualDesktopService = virtualDesktopService;
+        _snapPosition = snapPosition;
+        _onDeletePanel = onDeletePanel;
         _onConfigChanged = onConfigChanged;
         _expandedHeight = config.Height;
 
@@ -60,16 +84,29 @@ public sealed partial class FrameWindow : Window
         };
 
         _watcherService = new FolderWatcherService(() =>
-            DispatcherQueue.TryEnqueue(LoadActiveTabItems));
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                if (string.IsNullOrWhiteSpace(SearchBox.Text))
+                {
+                    LoadActiveTabItems();
+                }
+            }));
 
         ConfigurePresenter();
         ApplyStyle();
         BuildTabs();
         LoadActiveTabItems();
 
+        if (!string.IsNullOrWhiteSpace(_config.VirtualDesktopId) &&
+            Guid.TryParse(_config.VirtualDesktopId, out var vdId))
+        {
+            _virtualDesktopService.MoveWindowToDesktop(_hwnd, vdId);
+        }
+
         Closed += (_, _) =>
         {
             _iconLoadCts?.Cancel();
+            _searchCts?.Cancel();
             _watcherService.Dispose();
             _win32Helper.Dispose();
         };
@@ -90,6 +127,7 @@ public sealed partial class FrameWindow : Window
         }
 
         var targetHeight = _config.IsRolledUp ? 36 : (int)_config.Height;
+        SetRolledUpVisualState(_config.IsRolledUp);
         AppWindow.MoveAndResize(new RectInt32(
             (int)_config.X,
             (int)_config.Y,
@@ -108,7 +146,7 @@ public sealed partial class FrameWindow : Window
             _onConfigChanged();
         }
 
-        if (args.DidSizeChange && !_config.IsRolledUp)
+        if (args.DidSizeChange && !_config.IsRolledUp && !_hoverExpanded)
         {
             _config.Width = sender.Size.Width;
             _config.Height = sender.Size.Height;
@@ -177,6 +215,7 @@ public sealed partial class FrameWindow : Window
                 Padding = new Thickness(10, 3, 10, 3),
                 CornerRadius = new CornerRadius(6),
                 BorderThickness = new Thickness(0),
+                AllowDrop = true,
                 Foreground = new SolidColorBrush(isActive ? Colors.White : Color.FromArgb(190, 220, 220, 230)),
                 Background = new SolidColorBrush(isActive
                     ? Color.FromArgb(90, 255, 255, 255)
@@ -188,12 +227,94 @@ public sealed partial class FrameWindow : Window
                 _config.ActiveTabIndex = index;
                 _currentSubfolderPath = null;
                 BuildTabs();
-                LoadActiveTabItems();
+                RefreshCurrentView();
                 _onConfigChanged();
+            };
+
+            btn.RightTapped += (_, e) =>
+            {
+                e.Handled = true;
+                ShowTabContextMenu(btn, tab, index);
+            };
+
+            btn.DragOver += (_, e) =>
+            {
+                if (e.DataView.Contains(StandardDataFormats.StorageItems))
+                {
+                    e.AcceptedOperation = tab.TabType == TabType.VirtualGroup
+                        ? DataPackageOperation.Copy
+                        : DragDropService.GetRequestedFolderOperation(e.AllowedOperations);
+                    e.Handled = true;
+                }
+            };
+
+            btn.Drop += async (_, e) =>
+            {
+                if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
+                e.Handled = true;
+                var items = await e.DataView.GetStorageItemsAsync();
+                if (await _dragDropService.DropIntoTabAsync(tab, null, items))
+                {
+                    _onConfigChanged();
+                    if (index == _config.ActiveTabIndex) RefreshCurrentView();
+                }
             };
 
             TabStripPanel.Children.Add(btn);
         }
+    }
+
+    private void ShowTabContextMenu(FrameworkElement anchor, TabConfig tab, int index)
+    {
+        var menu = new MenuFlyout();
+
+        var renameItem = new MenuFlyoutItem { Text = "Rename Tab..." };
+        renameItem.Click += async (_, _) =>
+        {
+            var input = new TextBox { Text = tab.Title };
+            var dialog = new ContentDialog
+            {
+                Title = "Rename Tab",
+                Content = input,
+                PrimaryButtonText = "Save",
+                CloseButtonText = "Cancel",
+                XamlRoot = RootContainer.XamlRoot
+            };
+            if (await dialog.ShowAsync() == ContentDialogResult.Primary && !string.IsNullOrWhiteSpace(input.Text))
+            {
+                tab.Title = input.Text.Trim();
+                BuildTabs();
+                _onConfigChanged();
+            }
+        };
+        menu.Items.Add(renameItem);
+
+        var deleteItem = new MenuFlyoutItem
+        {
+            Text = "Delete Tab",
+            IsEnabled = _config.Tabs.Count > 1
+        };
+        deleteItem.Click += (_, _) =>
+        {
+            if (_config.Tabs.Count <= 1) return;
+            _config.Tabs.RemoveAt(index);
+            _config.ActiveTabIndex = Math.Clamp(_config.ActiveTabIndex, 0, _config.Tabs.Count - 1);
+            _currentSubfolderPath = null;
+            BuildTabs();
+            RefreshCurrentView();
+            _onConfigChanged();
+        };
+        menu.Items.Add(deleteItem);
+
+        menu.ShowAt(anchor);
+    }
+
+    private void RefreshCurrentView()
+    {
+        if (!string.IsNullOrWhiteSpace(SearchBox.Text))
+            _ = ExecuteSearchAsync(SearchBox.Text);
+        else
+            LoadActiveTabItems();
     }
 
     private void LoadActiveTabItems()
@@ -217,6 +338,7 @@ public sealed partial class FrameWindow : Window
         {
             _watcherService.Watch(null);
             BreadcrumbBar.Visibility = Visibility.Collapsed;
+            ItemsGrid.CanReorderItems = true;
 
             foreach (var item in tab.Items.OrderBy(x => x.SortOrder))
             {
@@ -225,6 +347,8 @@ public sealed partial class FrameWindow : Window
             _ = LoadIconsAsync(_items.ToList(), ct);
             return;
         }
+
+        ItemsGrid.CanReorderItems = false;
 
         var activeFolder = !string.IsNullOrWhiteSpace(_currentSubfolderPath) && Directory.Exists(_currentSubfolderPath)
             ? _currentSubfolderPath
@@ -259,12 +383,10 @@ public sealed partial class FrameWindow : Window
             foreach (var entry in Directory.EnumerateFileSystemEntries(activeFolder))
             {
                 var attrs = File.GetAttributes(entry);
-                if (!showHidden && (attrs & FileAttributes.Hidden) != 0)
-                {
+                if (!showHidden && (attrs & System.IO.FileAttributes.Hidden) != 0)
                     continue;
-                }
 
-                var isDir = (attrs & FileAttributes.Directory) != 0;
+                var isDir = (attrs & System.IO.FileAttributes.Directory) != 0;
                 var name = isDir || showExt
                     ? Path.GetFileName(entry)
                     : Path.GetFileNameWithoutExtension(entry);
@@ -314,6 +436,254 @@ public sealed partial class FrameWindow : Window
         }
     }
 
+    #region Search
+
+    private void SearchToggleButton_Click(object sender, RoutedEventArgs e)
+    {
+        if (SearchBar.Visibility == Visibility.Visible)
+        {
+            CloseSearch();
+        }
+        else
+        {
+            SearchBar.Visibility = Visibility.Visible;
+            SearchBox.Focus(FocusState.Programmatic);
+        }
+    }
+
+    private void ClearSearchButton_Click(object sender, RoutedEventArgs e) => CloseSearch();
+
+    private void CloseSearch()
+    {
+        SearchBox.Text = string.Empty;
+        SearchBar.Visibility = Visibility.Collapsed;
+        LoadActiveTabItems();
+    }
+
+    private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        _ = ExecuteSearchAsync(SearchBox.Text);
+    }
+
+    private void SearchOption_Changed(object sender, RoutedEventArgs e)
+    {
+        if (!string.IsNullOrWhiteSpace(SearchBox.Text))
+        {
+            _ = ExecuteSearchAsync(SearchBox.Text);
+        }
+    }
+
+    private void SearchBox_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (e.Key == VirtualKey.Escape)
+        {
+            CloseSearch();
+            e.Handled = true;
+        }
+    }
+
+    private void RootContainer_KeyDown(object sender, KeyRoutedEventArgs e)
+    {
+        if (SearchBar.Visibility == Visibility.Visible) return;
+        if (e.Key >= VirtualKey.A && e.Key <= VirtualKey.Z || e.Key >= VirtualKey.Number0 && e.Key <= VirtualKey.Number9)
+        {
+            SearchBar.Visibility = Visibility.Visible;
+            SearchBox.Focus(FocusState.Programmatic);
+        }
+    }
+
+    private async Task ExecuteSearchAsync(string query)
+    {
+        _searchCts?.Cancel();
+        _searchCts?.Dispose();
+        _searchCts = new CancellationTokenSource();
+        var ct = _searchCts.Token;
+
+        if (string.IsNullOrWhiteSpace(query))
+        {
+            LoadActiveTabItems();
+            return;
+        }
+
+        try
+        {
+            await Task.Delay(120, ct);
+        }
+        catch (OperationCanceledException)
+        {
+            return;
+        }
+
+        var allTabs = SearchAllTabsToggle.IsChecked == true;
+        var useRegex = SearchRegexToggle.IsChecked == true;
+        var results = await _searchService.SearchAsync(_config, _config.ActiveTabIndex, query, allTabs, useRegex, ct);
+        if (ct.IsCancellationRequested) return;
+
+        _iconLoadCts?.Cancel();
+        _iconLoadCts?.Dispose();
+        _iconLoadCts = new CancellationTokenSource();
+
+        _items.Clear();
+        foreach (var item in results)
+        {
+            _items.Add(item);
+        }
+
+        _ = LoadIconsAsync(_items.ToList(), _iconLoadCts.Token);
+    }
+
+    #endregion
+
+    #region Drag & Drop
+
+    private void TabStrip_DragOver(object sender, DragEventArgs e)
+    {
+        if (e.DataView.Contains(StandardDataFormats.StorageItems))
+        {
+            e.AcceptedOperation = DataPackageOperation.Link;
+            e.DragUIOverride.Caption = "Open as Folder Tab";
+        }
+    }
+
+    private async void TabStrip_Drop(object sender, DragEventArgs e)
+    {
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
+        var items = await e.DataView.GetStorageItemsAsync();
+        var added = false;
+        foreach (var item in items)
+        {
+            if (item is StorageFolder folder)
+            {
+                _config.Tabs.Add(new TabConfig
+                {
+                    Title = folder.Name,
+                    TabType = TabType.FolderPortal,
+                    FolderPath = folder.Path
+                });
+                _config.ActiveTabIndex = _config.Tabs.Count - 1;
+                added = true;
+            }
+        }
+
+        if (added)
+        {
+            _currentSubfolderPath = null;
+            BuildTabs();
+            RefreshCurrentView();
+            _onConfigChanged();
+        }
+    }
+
+    private void ItemsGrid_DragOver(object sender, DragEventArgs e)
+    {
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
+
+        var tab = GetActiveTab();
+        if (tab is null) return;
+
+        e.AcceptedOperation = tab.TabType == TabType.VirtualGroup
+            ? DataPackageOperation.Copy
+            : DragDropService.GetRequestedFolderOperation(e.AllowedOperations);
+    }
+
+    private async void ItemsGrid_Drop(object sender, DragEventArgs e)
+    {
+        if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
+        var tab = GetActiveTab();
+        if (tab is null) return;
+
+        var items = await e.DataView.GetStorageItemsAsync();
+        if (await _dragDropService.DropIntoTabAsync(tab, _currentSubfolderPath, items))
+        {
+            _onConfigChanged();
+            RefreshCurrentView();
+        }
+    }
+
+    private void ItemsGrid_DragItemsStarting(object sender, DragItemsStartingEventArgs e)
+    {
+        var paths = e.Items
+            .OfType<FrameItemViewModel>()
+            .Select(x => x.Path)
+            .Where(p => !string.IsNullOrWhiteSpace(p))
+            .ToList();
+
+        if (paths.Count == 0) return;
+
+        e.Data.RequestedOperation = DataPackageOperation.Copy | DataPackageOperation.Move | DataPackageOperation.Link;
+        e.Data.SetDataProvider(StandardDataFormats.StorageItems, async request =>
+        {
+            var deferral = request.GetDeferral();
+            try
+            {
+                var storageItems = await DragDropService.ResolveStorageItemsAsync(paths);
+                if (storageItems.Count > 0)
+                {
+                    request.SetData(storageItems);
+                }
+            }
+            finally
+            {
+                deferral.Complete();
+            }
+        });
+    }
+
+    #endregion
+
+    #region Header, Roll-up, Ctrl+Scroll & Menus
+
+    private void ContentHost_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        var ctrl = WinUIInput.GetKeyStateForCurrentThread(VirtualKey.Control)
+            .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
+        if (!ctrl) return;
+
+        var delta = e.GetCurrentPoint(ContentHost).Properties.MouseWheelDelta;
+        var nextSize = Math.Clamp(_config.Style.IconSize + (delta > 0 ? 4 : -4), 24, 96);
+        if (Math.Abs(nextSize - _config.Style.IconSize) < 0.1) return;
+
+        _config.Style.IconSize = nextSize;
+        foreach (var vm in _items)
+        {
+            vm.IconSize = nextSize;
+        }
+        _onConfigChanged();
+        e.Handled = true;
+    }
+
+    private void RootContainer_PointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        if (_config.RollUpOnHover && _config.IsRolledUp && !_hoverExpanded)
+        {
+            _hoverExpanded = true;
+            SetRolledUpVisualState(false);
+            AppWindow.Resize(new SizeInt32(AppWindow.Size.Width, (int)Math.Max(_expandedHeight, 120)));
+        }
+    }
+
+    private void RootContainer_PointerExited(object sender, PointerRoutedEventArgs e)
+    {
+        if (_hoverExpanded && _config.IsRolledUp)
+        {
+            _hoverExpanded = false;
+            SetRolledUpVisualState(true);
+            AppWindow.Resize(new SizeInt32(AppWindow.Size.Width, 36));
+        }
+    }
+
+    private void SetRolledUpVisualState(bool collapsed)
+    {
+        var vis = collapsed ? Visibility.Collapsed : Visibility.Visible;
+        TabStripRow.Visibility = vis;
+        ContentHost.Visibility = vis;
+        if (collapsed)
+        {
+            SearchBar.Visibility = Visibility.Collapsed;
+            BreadcrumbBar.Visibility = Visibility.Collapsed;
+        }
+    }
+
     private void UpFolderButton_Click(object sender, RoutedEventArgs e)
     {
         var tab = GetActiveTab();
@@ -355,7 +725,7 @@ public sealed partial class FrameWindow : Window
             _config.ActiveTabIndex = _config.Tabs.Count - 1;
             _currentSubfolderPath = null;
             BuildTabs();
-            LoadActiveTabItems();
+            RefreshCurrentView();
             _onConfigChanged();
         };
 
@@ -370,7 +740,7 @@ public sealed partial class FrameWindow : Window
             _config.ActiveTabIndex = _config.Tabs.Count - 1;
             _currentSubfolderPath = null;
             BuildTabs();
-            LoadActiveTabItems();
+            RefreshCurrentView();
             _onConfigChanged();
         };
 
@@ -396,7 +766,8 @@ public sealed partial class FrameWindow : Window
         GetCursorPos(out var current);
         var dx = current.X - _dragStartScreen.X;
         var dy = current.Y - _dragStartScreen.Y;
-        AppWindow.Move(new PointInt32(_dragStartWindowPos.X + dx, _dragStartWindowPos.Y + dy));
+        var snapped = _snapPosition(this, _dragStartWindowPos.X + dx, _dragStartWindowPos.Y + dy);
+        AppWindow.Move(snapped);
     }
 
     private void HeaderBar_PointerReleased(object sender, PointerRoutedEventArgs e)
@@ -409,9 +780,9 @@ public sealed partial class FrameWindow : Window
     private void RollUpButton_Click(object sender, RoutedEventArgs e)
     {
         _config.IsRolledUp = !_config.IsRolledUp;
+        _hoverExpanded = false;
         var newHeight = _config.IsRolledUp ? 36 : (int)Math.Max(_expandedHeight, 120);
-        TabStripPanel.Visibility = _config.IsRolledUp ? Visibility.Collapsed : Visibility.Visible;
-        ContentHost.Visibility = _config.IsRolledUp ? Visibility.Collapsed : Visibility.Visible;
+        SetRolledUpVisualState(_config.IsRolledUp);
         AppWindow.Resize(new SizeInt32(AppWindow.Size.Width, newHeight));
         _onConfigChanged();
     }
@@ -419,26 +790,16 @@ public sealed partial class FrameWindow : Window
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
         var flyout = new MenuFlyout();
-        var lockItem = new ToggleMenuFlyoutItem
-        {
-            Text = "Lock Position & Size",
-            IsChecked = _config.IsLocked
-        };
+
+        var lockItem = new ToggleMenuFlyoutItem { Text = "Lock Position & Size", IsChecked = _config.IsLocked };
         lockItem.Click += (_, _) =>
         {
             _config.IsLocked = lockItem.IsChecked;
-            if (AppWindow.Presenter is OverlappedPresenter p)
-            {
-                p.IsResizable = !_config.IsLocked;
-            }
+            if (AppWindow.Presenter is OverlappedPresenter p) p.IsResizable = !_config.IsLocked;
             _onConfigChanged();
         };
 
-        var bringToFrontItem = new ToggleMenuFlyoutItem
-        {
-            Text = "Keep Above Windows",
-            IsChecked = _config.BringToFront
-        };
+        var bringToFrontItem = new ToggleMenuFlyoutItem { Text = "Keep Above Windows", IsChecked = _config.BringToFront };
         bringToFrontItem.Click += (_, _) =>
         {
             _config.BringToFront = bringToFrontItem.IsChecked;
@@ -446,23 +807,53 @@ public sealed partial class FrameWindow : Window
             _onConfigChanged();
         };
 
+        var rollHoverItem = new ToggleMenuFlyoutItem { Text = "Roll Up on Hover", IsChecked = _config.RollUpOnHover };
+        rollHoverItem.Click += (_, _) =>
+        {
+            _config.RollUpOnHover = rollHoverItem.IsChecked;
+            _onConfigChanged();
+        };
+
+        var navInTabItem = new ToggleMenuFlyoutItem
+        {
+            Text = "Open Subfolders Inside Tab",
+            IsChecked = _config.SubfolderNavMode == SubfolderNavMode.NavigateInTab
+        };
+        navInTabItem.Click += (_, _) =>
+        {
+            _config.SubfolderNavMode = navInTabItem.IsChecked
+                ? SubfolderNavMode.NavigateInTab
+                : SubfolderNavMode.OpenInExplorer;
+            _onConfigChanged();
+        };
+
+        var deletePanelItem = new MenuFlyoutItem { Text = "Delete This Panel" };
+        deletePanelItem.Click += (_, _) => _onDeletePanel(this);
+
         flyout.Items.Add(lockItem);
         flyout.Items.Add(bringToFrontItem);
+        flyout.Items.Add(rollHoverItem);
+        flyout.Items.Add(navInTabItem);
+        flyout.Items.Add(new MenuFlyoutSeparator());
+        flyout.Items.Add(deletePanelItem);
         flyout.ShowAt(SettingsButton);
     }
 
     private void ItemsGrid_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
         if (ItemsGrid.SelectedItem is not FrameItemViewModel vm || string.IsNullOrWhiteSpace(vm.Path))
-        {
             return;
-        }
 
         var tab = GetActiveTab();
         if (vm.IsFolder &&
             tab?.TabType == TabType.FolderPortal &&
             _config.SubfolderNavMode == SubfolderNavMode.NavigateInTab)
         {
+            if (SearchBar.Visibility == Visibility.Visible)
+            {
+                SearchBox.Text = string.Empty;
+                SearchBar.Visibility = Visibility.Collapsed;
+            }
             _currentSubfolderPath = vm.Path;
             LoadActiveTabItems();
             return;
@@ -488,6 +879,8 @@ public sealed partial class FrameWindow : Window
             _shellService.ShowContextMenu(_hwnd, vm.Path, pt.X, pt.Y);
         }
     }
+
+    #endregion
 
     private static Color ParseColor(string hex, double opacity)
     {

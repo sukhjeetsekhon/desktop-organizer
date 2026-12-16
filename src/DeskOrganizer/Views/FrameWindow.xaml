@@ -6,7 +6,12 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d">
 
-    <Grid x:Name="RootContainer" Background="Transparent">
+    <Grid
+        x:Name="RootContainer"
+        Background="Transparent"
+        PointerEntered="RootContainer_PointerEntered"
+        PointerExited="RootContainer_PointerExited"
+        KeyDown="RootContainer_KeyDown">
         <Border
             x:Name="PanelBorder"
             BorderThickness="1"
@@ -19,13 +24,14 @@
                     <RowDefinition Height="36" />
                     <RowDefinition Height="34" />
                     <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
                 <!-- Optional Custom Background Image -->
                 <Image
                     x:Name="BackgroundImage"
-                    Grid.RowSpan="4"
+                    Grid.RowSpan="5"
                     Stretch="UniformToFill"
                     Opacity="0.45"
                     Visibility="Collapsed" />
@@ -56,6 +62,15 @@
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
                         <Button
+                            x:Name="SearchToggleButton"
+                            Click="SearchToggleButton_Click"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Padding="6,4"
+                            ToolTipService.ToolTip="Search Panel &amp; Subfolders">
+                            <FontIcon Glyph="&#xE721;" FontSize="12" Foreground="#D0D0D5" />
+                        </Button>
+                        <Button
                             x:Name="RollUpButton"
                             Click="RollUpButton_Click"
                             Background="Transparent"
@@ -76,15 +91,22 @@
                     </StackPanel>
                 </Grid>
 
-                <!-- Tab Strip -->
-                <Grid Grid.Row="1" Background="#40000000" Padding="8,4">
+                <!-- Sleek Tab Strip (scrollbar hidden, smart folder drop supported) -->
+                <Grid
+                    x:Name="TabStripRow"
+                    Grid.Row="1"
+                    Background="#40000000"
+                    Padding="8,4"
+                    AllowDrop="True"
+                    DragOver="TabStrip_DragOver"
+                    Drop="TabStrip_Drop">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
                     <ScrollViewer
                         Grid.Column="0"
-                        HorizontalScrollBarVisibility="Auto"
+                        HorizontalScrollBarVisibility="Hidden"
                         VerticalScrollBarVisibility="Disabled">
                         <StackPanel
                             x:Name="TabStripPanel"
@@ -104,10 +126,62 @@
                     </Button>
                 </Grid>
 
+                <!-- Instant Search Bar (Active Tab + Subfolders, All Tabs toggle, Regex toggle) -->
+                <Grid
+                    x:Name="SearchBar"
+                    Grid.Row="2"
+                    Background="#30000000"
+                    Padding="8,4"
+                    Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox
+                        x:Name="SearchBox"
+                        Grid.Column="0"
+                        PlaceholderText="Search files &amp; subfolders..."
+                        FontSize="12"
+                        Padding="8,4"
+                        TextChanged="SearchBox_TextChanged"
+                        KeyDown="SearchBox_KeyDown" />
+                    <ToggleButton
+                        x:Name="SearchAllTabsToggle"
+                        Grid.Column="1"
+                        Content="All Tabs"
+                        FontSize="11"
+                        Padding="6,3"
+                        Margin="4,0,0,0"
+                        Click="SearchOption_Changed"
+                        ToolTipService.ToolTip="Search across all tabs in this panel" />
+                    <ToggleButton
+                        x:Name="SearchRegexToggle"
+                        Grid.Column="2"
+                        Content=".*"
+                        FontSize="11"
+                        Padding="6,3"
+                        Margin="4,0,0,0"
+                        Click="SearchOption_Changed"
+                        ToolTipService.ToolTip="Use Regular Expression" />
+                    <Button
+                        x:Name="ClearSearchButton"
+                        Grid.Column="3"
+                        Click="ClearSearchButton_Click"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Padding="6,3"
+                        Margin="2,0,0,0"
+                        ToolTipService.ToolTip="Close Search">
+                        <FontIcon Glyph="&#xE711;" FontSize="10" Foreground="#D0D0D5" />
+                    </Button>
+                </Grid>
+
                 <!-- Subfolder Breadcrumb Bar -->
                 <Grid
                     x:Name="BreadcrumbBar"
-                    Grid.Row="2"
+                    Grid.Row="3"
                     Background="#28000000"
                     Padding="8,4"
                     Visibility="Collapsed">
@@ -136,16 +210,25 @@
                 </Grid>
 
                 <!-- Panel Content Area -->
-                <Grid x:Name="ContentHost" Grid.Row="3" Padding="8">
+                <Grid
+                    x:Name="ContentHost"
+                    Grid.Row="4"
+                    Padding="8"
+                    PointerWheelChanged="ContentHost_PointerWheelChanged">
                     <GridView
                         x:Name="ItemsGrid"
                         SelectionMode="Extended"
                         IsItemClickEnabled="True"
+                        AllowDrop="True"
+                        CanDragItems="True"
+                        DragOver="ItemsGrid_DragOver"
+                        Drop="ItemsGrid_Drop"
+                        DragItemsStarting="ItemsGrid_DragItemsStarting"
                         DoubleTapped="ItemsGrid_DoubleTapped"
                         RightTapped="ItemsGrid_RightTapped">
                         <GridView.ItemTemplate>
                             <DataTemplate>
-                                <StackPanel Width="84" Padding="6" Spacing="4" HorizontalAlignment="Center">
+                                <StackPanel Width="86" Padding="6" Spacing="3" HorizontalAlignment="Center">
                                     <Image
                                         Source="{Binding Icon}"
                                         Width="{Binding IconSize}"
@@ -160,6 +243,13 @@
                                         TextWrapping="Wrap"
                                         MaxLines="2"
                                         TextTrimming="CharacterEllipsis" />
+                                    <TextBlock
+                                        Text="{Binding RelativePathSubtitle}"
+                                        Foreground="#94A3B8"
+                                        FontSize="9.5"
+                                        TextAlignment="Center"
+                                        TextTrimming="CharacterEllipsis"
+                                        MaxLines="1" />
                                 </StackPanel>
                             </DataTemplate>
                         </GridView.ItemTemplate>
