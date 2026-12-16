@@ -6,10 +6,11 @@ namespace DeskOrganizer.Services;
 /// <summary>
 /// Manages the lifecycle of all open desktop panel windows, persistence, and global visibility.
 /// </summary>
-public sealed class FrameManager
+public sealed class FrameManager : IDisposable
 {
     private readonly ConfigService _configService;
     private readonly AppConfig _config;
+    private readonly ShellService _shellService = new();
     private readonly List<FrameWindow> _windows = [];
 
     public FrameManager(ConfigService configService, AppConfig config)
@@ -94,9 +95,15 @@ public sealed class FrameManager
         _windows.Clear();
     }
 
+    public void Dispose()
+    {
+        CloseAll();
+        _shellService.Dispose();
+    }
+
     private FrameWindow SpawnPanel(PanelConfig panelConfig)
     {
-        var win = new FrameWindow(panelConfig, SaveConfig);
+        var win = new FrameWindow(panelConfig, _shellService, SaveConfig);
         _windows.Add(win);
         if (!_config.PanelsHidden)
         {

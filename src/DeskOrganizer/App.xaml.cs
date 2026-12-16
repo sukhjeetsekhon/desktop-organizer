@@ -50,7 +50,7 @@ public partial class App : Application
             onExit: () =>
             {
                 _trayIconHost?.Dispose();
-                _frameManager?.CloseAll();
+                _frameManager?.Dispose();
                 _singleInstanceMutex?.ReleaseMutex();
                 _singleInstanceMutex?.Dispose();
                 Exit();

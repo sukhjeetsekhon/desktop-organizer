@@ -7,7 +7,6 @@
     mc:Ignorable="d">
 
     <Grid x:Name="RootContainer" Background="Transparent">
-        <!-- Main Panel Surface -->
         <Border
             x:Name="PanelBorder"
             BorderThickness="1"
@@ -19,13 +18,14 @@
                 <Grid.RowDefinitions>
                     <RowDefinition Height="36" />
                     <RowDefinition Height="34" />
+                    <RowDefinition Height="Auto" />
                     <RowDefinition Height="*" />
                 </Grid.RowDefinitions>
 
                 <!-- Optional Custom Background Image -->
                 <Image
                     x:Name="BackgroundImage"
-                    Grid.RowSpan="3"
+                    Grid.RowSpan="4"
                     Stretch="UniformToFill"
                     Opacity="0.45"
                     Visibility="Collapsed" />
@@ -77,29 +77,85 @@
                 </Grid>
 
                 <!-- Tab Strip -->
-                <StackPanel
-                    x:Name="TabStripPanel"
-                    Grid.Row="1"
-                    Orientation="Horizontal"
-                    Spacing="4"
+                <Grid Grid.Row="1" Background="#40000000" Padding="8,4">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ScrollViewer
+                        Grid.Column="0"
+                        HorizontalScrollBarVisibility="Auto"
+                        VerticalScrollBarVisibility="Disabled">
+                        <StackPanel
+                            x:Name="TabStripPanel"
+                            Orientation="Horizontal"
+                            Spacing="4" />
+                    </ScrollViewer>
+                    <Button
+                        x:Name="AddTabButton"
+                        Grid.Column="1"
+                        Click="AddTabButton_Click"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Padding="6,2"
+                        Margin="4,0,0,0"
+                        ToolTipService.ToolTip="Add Tab">
+                        <FontIcon Glyph="&#xE710;" FontSize="11" Foreground="#D0D0D5" />
+                    </Button>
+                </Grid>
+
+                <!-- Subfolder Breadcrumb Bar -->
+                <Grid
+                    x:Name="BreadcrumbBar"
+                    Grid.Row="2"
+                    Background="#28000000"
                     Padding="8,4"
-                    Background="#40000000" />
+                    Visibility="Collapsed">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button
+                        x:Name="UpFolderButton"
+                        Grid.Column="0"
+                        Click="UpFolderButton_Click"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Padding="6,2"
+                        Margin="0,0,6,0"
+                        ToolTipService.ToolTip="Up to parent folder">
+                        <FontIcon Glyph="&#xE74A;" FontSize="11" Foreground="#E2E8F0" />
+                    </Button>
+                    <TextBlock
+                        x:Name="BreadcrumbText"
+                        Grid.Column="1"
+                        Foreground="#CBD5E1"
+                        FontSize="11.5"
+                        VerticalAlignment="Center"
+                        TextTrimming="CharacterEllipsis" />
+                </Grid>
 
                 <!-- Panel Content Area -->
-                <Grid x:Name="ContentHost" Grid.Row="2" Padding="8">
+                <Grid x:Name="ContentHost" Grid.Row="3" Padding="8">
                     <GridView
                         x:Name="ItemsGrid"
                         SelectionMode="Extended"
                         IsItemClickEnabled="True"
-                        DoubleTapped="ItemsGrid_DoubleTapped">
+                        DoubleTapped="ItemsGrid_DoubleTapped"
+                        RightTapped="ItemsGrid_RightTapped">
                         <GridView.ItemTemplate>
                             <DataTemplate>
-                                <StackPanel Width="82" Padding="6" Spacing="4" HorizontalAlignment="Center">
-                                    <FontIcon Glyph="&#xE8B7;" FontSize="28" Foreground="#E2E8F0" HorizontalAlignment="Center" />
+                                <StackPanel Width="84" Padding="6" Spacing="4" HorizontalAlignment="Center">
+                                    <Image
+                                        Source="{Binding Icon}"
+                                        Width="{Binding IconSize}"
+                                        Height="{Binding IconSize}"
+                                        Stretch="Uniform"
+                                        HorizontalAlignment="Center" />
                                     <TextBlock
                                         Text="{Binding DisplayName}"
                                         Foreground="#F5F5F7"
-                                        FontSize="11"
+                                        FontSize="{Binding FontSize}"
                                         TextAlignment="Center"
                                         TextWrapping="Wrap"
                                         MaxLines="2"

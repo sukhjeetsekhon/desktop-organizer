@@ -1,7 +1,10 @@
+using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using DeskOrganizer.Interop;
 using DeskOrganizer.Models;
+using DeskOrganizer.Services;
+using DeskOrganizer.ViewModels;
 using Microsoft.UI;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
@@ -11,33 +14,44 @@ using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.Graphics;
+using Windows.Storage.Pickers;
 using Windows.UI;
 using WinRT.Interop;
 
 namespace DeskOrganizer.Views;
 
 /// <summary>
-/// Frameless, desktop-pinned organizer panel window supporting tabs, custom styling, and roll-up.
+/// Frameless, desktop-pinned organizer panel window supporting tabs, live folder watching,
+/// real Windows Shell icons/context menus, subfolder navigation, and custom styling.
 /// </summary>
 public sealed partial class FrameWindow : Window
 {
     private readonly PanelConfig _config;
+    private readonly ShellService _shellService;
     private readonly Action _onConfigChanged;
     private readonly Win32WindowHelper _win32Helper;
+    private readonly FolderWatcherService _watcherService;
     private readonly IntPtr _hwnd;
+
+    private readonly ObservableCollection<FrameItemViewModel> _items = [];
+    private string? _currentSubfolderPath;
+    private CancellationTokenSource? _iconLoadCts;
 
     private bool _isDragging;
     private POINT _dragStartScreen;
     private PointInt32 _dragStartWindowPos;
     private double _expandedHeight;
 
-    public FrameWindow(PanelConfig config, Action onConfigChanged)
+    public FrameWindow(PanelConfig config, ShellService shellService, Action onConfigChanged)
     {
         _config = config;
+        _shellService = shellService;
         _onConfigChanged = onConfigChanged;
         _expandedHeight = config.Height;
 
         InitializeComponent();
+
+        ItemsGrid.ItemsSource = _items;
 
         _hwnd = WindowNative.GetWindowHandle(this);
         _win32Helper = new Win32WindowHelper(_hwnd)
@@ -45,12 +59,20 @@ public sealed partial class FrameWindow : Window
             PinToBottom = !config.BringToFront
         };
 
+        _watcherService = new FolderWatcherService(() =>
+            DispatcherQueue.TryEnqueue(LoadActiveTabItems));
+
         ConfigurePresenter();
         ApplyStyle();
         BuildTabs();
         LoadActiveTabItems();
 
-        Closed += (_, _) => _win32Helper.Dispose();
+        Closed += (_, _) =>
+        {
+            _iconLoadCts?.Cancel();
+            _watcherService.Dispose();
+            _win32Helper.Dispose();
+        };
     }
 
     public PanelConfig Config => _config;
@@ -100,7 +122,6 @@ public sealed partial class FrameWindow : Window
         var style = _config.Style;
         TitleText.Text = _config.Title;
 
-        // Backdrop
         SystemBackdrop = style.BackdropMode switch
         {
             BackdropMode.Acrylic => new DesktopAcrylicBackdrop(),
@@ -108,14 +129,12 @@ public sealed partial class FrameWindow : Window
             _ => null
         };
 
-        // Infill & Border
         PanelBorder.Background = new SolidColorBrush(ParseColor(style.InfillColor, style.InfillOpacity));
         HeaderBar.Background = new SolidColorBrush(ParseColor(style.HeaderColor, style.HeaderOpacity));
         PanelBorder.BorderBrush = new SolidColorBrush(ParseColor(style.BorderColor, 1.0));
         PanelBorder.BorderThickness = new Thickness(style.BorderThickness);
         PanelBorder.CornerRadius = new CornerRadius(style.CornerRadius);
 
-        // Optional Custom Background Image
         if (!string.IsNullOrWhiteSpace(style.BackgroundImagePath) && File.Exists(style.BackgroundImagePath))
         {
             BackgroundImage.Source = new BitmapImage(new Uri(style.BackgroundImagePath));
@@ -133,6 +152,13 @@ public sealed partial class FrameWindow : Window
         {
             BackgroundImage.Visibility = Visibility.Collapsed;
         }
+    }
+
+    private TabConfig? GetActiveTab()
+    {
+        if (_config.Tabs.Count == 0) return null;
+        var idx = Math.Clamp(_config.ActiveTabIndex, 0, _config.Tabs.Count - 1);
+        return _config.Tabs[idx];
     }
 
     private void BuildTabs()
@@ -160,6 +186,7 @@ public sealed partial class FrameWindow : Window
             btn.Click += (_, _) =>
             {
                 _config.ActiveTabIndex = index;
+                _currentSubfolderPath = null;
                 BuildTabs();
                 LoadActiveTabItems();
                 _onConfigChanged();
@@ -171,34 +198,65 @@ public sealed partial class FrameWindow : Window
 
     private void LoadActiveTabItems()
     {
-        if (_config.Tabs.Count == 0)
+        _iconLoadCts?.Cancel();
+        _iconLoadCts?.Dispose();
+        _iconLoadCts = new CancellationTokenSource();
+        var ct = _iconLoadCts.Token;
+
+        _items.Clear();
+
+        var tab = GetActiveTab();
+        if (tab is null)
         {
-            ItemsGrid.ItemsSource = Array.Empty<FrameItem>();
+            _watcherService.Watch(null);
+            BreadcrumbBar.Visibility = Visibility.Collapsed;
             return;
         }
-
-        var idx = Math.Clamp(_config.ActiveTabIndex, 0, _config.Tabs.Count - 1);
-        var tab = _config.Tabs[idx];
 
         if (tab.TabType == TabType.VirtualGroup)
         {
-            ItemsGrid.ItemsSource = tab.Items.OrderBy(x => x.SortOrder).ToList();
+            _watcherService.Watch(null);
+            BreadcrumbBar.Visibility = Visibility.Collapsed;
+
+            foreach (var item in tab.Items.OrderBy(x => x.SortOrder))
+            {
+                _items.Add(CreateItemVm(item));
+            }
+            _ = LoadIconsAsync(_items.ToList(), ct);
             return;
         }
 
-        if (string.IsNullOrWhiteSpace(tab.FolderPath) || !Directory.Exists(tab.FolderPath))
+        var activeFolder = !string.IsNullOrWhiteSpace(_currentSubfolderPath) && Directory.Exists(_currentSubfolderPath)
+            ? _currentSubfolderPath
+            : tab.FolderPath;
+
+        if (!string.IsNullOrWhiteSpace(_currentSubfolderPath) &&
+            !string.Equals(activeFolder, tab.FolderPath, StringComparison.OrdinalIgnoreCase))
         {
-            ItemsGrid.ItemsSource = Array.Empty<FrameItem>();
+            BreadcrumbBar.Visibility = Visibility.Visible;
+            BreadcrumbText.Text = Path.GetRelativePath(tab.FolderPath, activeFolder);
+        }
+        else
+        {
+            _currentSubfolderPath = null;
+            BreadcrumbBar.Visibility = Visibility.Collapsed;
+        }
+
+        if (string.IsNullOrWhiteSpace(activeFolder) || !Directory.Exists(activeFolder))
+        {
+            _watcherService.Watch(null);
             return;
         }
+
+        _watcherService.Watch(activeFolder);
 
         var showHidden = _config.Style.ShowHiddenFiles;
         var showExt = _config.Style.ShowFileExtensions;
-        var items = new List<FrameItem>();
+        var rawItems = new List<FrameItem>();
 
         try
         {
-            foreach (var entry in Directory.EnumerateFileSystemEntries(tab.FolderPath))
+            foreach (var entry in Directory.EnumerateFileSystemEntries(activeFolder))
             {
                 var attrs = File.GetAttributes(entry);
                 if (!showHidden && (attrs & FileAttributes.Hidden) != 0)
@@ -211,7 +269,7 @@ public sealed partial class FrameWindow : Window
                     ? Path.GetFileName(entry)
                     : Path.GetFileNameWithoutExtension(entry);
 
-                items.Add(new FrameItem
+                rawItems.Add(new FrameItem
                 {
                     Path = entry,
                     DisplayName = string.IsNullOrEmpty(name) ? Path.GetFileName(entry) : name,
@@ -224,10 +282,101 @@ public sealed partial class FrameWindow : Window
             // Ignore inaccessible directories
         }
 
-        ItemsGrid.ItemsSource = items
+        foreach (var item in rawItems
             .OrderByDescending(x => x.IsFolder)
-            .ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
-            .ToList();
+            .ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase))
+        {
+            _items.Add(CreateItemVm(item));
+        }
+
+        _ = LoadIconsAsync(_items.ToList(), ct);
+    }
+
+    private FrameItemViewModel CreateItemVm(FrameItem model) => new(model)
+    {
+        IconSize = _config.Style.IconSize,
+        FontSize = _config.Style.FontSize,
+        LabelColorHex = _config.Style.LabelColor
+    };
+
+    private async Task LoadIconsAsync(List<FrameItemViewModel> vms, CancellationToken ct)
+    {
+        var iconSize = (int)Math.Clamp(_config.Style.IconSize, 16, 128);
+        foreach (var vm in vms)
+        {
+            if (ct.IsCancellationRequested) return;
+            var icon = await _shellService.GetIconAsync(vm.Path, iconSize);
+            if (ct.IsCancellationRequested) return;
+            if (icon is not null)
+            {
+                vm.Icon = icon;
+            }
+        }
+    }
+
+    private void UpFolderButton_Click(object sender, RoutedEventArgs e)
+    {
+        var tab = GetActiveTab();
+        if (tab is null || string.IsNullOrWhiteSpace(_currentSubfolderPath)) return;
+
+        var parent = Directory.GetParent(_currentSubfolderPath)?.FullName;
+        if (string.IsNullOrWhiteSpace(parent) ||
+            string.Equals(_currentSubfolderPath, tab.FolderPath, StringComparison.OrdinalIgnoreCase))
+        {
+            _currentSubfolderPath = null;
+        }
+        else
+        {
+            _currentSubfolderPath = parent;
+        }
+
+        LoadActiveTabItems();
+    }
+
+    private void AddTabButton_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new MenuFlyout();
+
+        var addFolderItem = new MenuFlyoutItem { Text = "New Folder Portal Tab..." };
+        addFolderItem.Click += async (_, _) =>
+        {
+            var picker = new FolderPicker();
+            InitializeWithWindow.Initialize(picker, _hwnd);
+            picker.FileTypeFilter.Add("*");
+            var folder = await picker.PickSingleFolderAsync();
+            if (folder is null) return;
+
+            _config.Tabs.Add(new TabConfig
+            {
+                Title = folder.Name,
+                TabType = TabType.FolderPortal,
+                FolderPath = folder.Path
+            });
+            _config.ActiveTabIndex = _config.Tabs.Count - 1;
+            _currentSubfolderPath = null;
+            BuildTabs();
+            LoadActiveTabItems();
+            _onConfigChanged();
+        };
+
+        var addVirtualItem = new MenuFlyoutItem { Text = "New Virtual Group Tab" };
+        addVirtualItem.Click += (_, _) =>
+        {
+            _config.Tabs.Add(new TabConfig
+            {
+                Title = $"Group {_config.Tabs.Count + 1}",
+                TabType = TabType.VirtualGroup
+            });
+            _config.ActiveTabIndex = _config.Tabs.Count - 1;
+            _currentSubfolderPath = null;
+            BuildTabs();
+            LoadActiveTabItems();
+            _onConfigChanged();
+        };
+
+        menu.Items.Add(addFolderItem);
+        menu.Items.Add(addVirtualItem);
+        menu.ShowAt(AddTabButton);
     }
 
     private void HeaderBar_PointerPressed(object sender, PointerRoutedEventArgs e)
@@ -269,7 +418,6 @@ public sealed partial class FrameWindow : Window
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
-        // Phase 4 will open PanelSettingsFlyout here; for now, toggle lock state feedback.
         var flyout = new MenuFlyout();
         var lockItem = new ToggleMenuFlyoutItem
         {
@@ -285,24 +433,59 @@ public sealed partial class FrameWindow : Window
             }
             _onConfigChanged();
         };
+
+        var bringToFrontItem = new ToggleMenuFlyoutItem
+        {
+            Text = "Keep Above Windows",
+            IsChecked = _config.BringToFront
+        };
+        bringToFrontItem.Click += (_, _) =>
+        {
+            _config.BringToFront = bringToFrontItem.IsChecked;
+            _win32Helper.PinToBottom = !_config.BringToFront;
+            _onConfigChanged();
+        };
+
         flyout.Items.Add(lockItem);
+        flyout.Items.Add(bringToFrontItem);
         flyout.ShowAt(SettingsButton);
     }
 
     private void ItemsGrid_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {
-        if (ItemsGrid.SelectedItem is not FrameItem item || string.IsNullOrWhiteSpace(item.Path))
+        if (ItemsGrid.SelectedItem is not FrameItemViewModel vm || string.IsNullOrWhiteSpace(vm.Path))
         {
+            return;
+        }
+
+        var tab = GetActiveTab();
+        if (vm.IsFolder &&
+            tab?.TabType == TabType.FolderPortal &&
+            _config.SubfolderNavMode == SubfolderNavMode.NavigateInTab)
+        {
+            _currentSubfolderPath = vm.Path;
+            LoadActiveTabItems();
             return;
         }
 
         try
         {
-            Process.Start(new ProcessStartInfo(item.Path) { UseShellExecute = true });
+            Process.Start(new ProcessStartInfo(vm.Path) { UseShellExecute = true });
         }
         catch
         {
             // Ignore launch failures
+        }
+    }
+
+    private void ItemsGrid_RightTapped(object sender, RightTappedRoutedEventArgs e)
+    {
+        if ((e.OriginalSource as FrameworkElement)?.DataContext is FrameItemViewModel vm &&
+            !string.IsNullOrWhiteSpace(vm.Path))
+        {
+            ItemsGrid.SelectedItem = vm;
+            GetCursorPos(out var pt);
+            _shellService.ShowContextMenu(_hwnd, vm.Path, pt.X, pt.Y);
         }
     }
 
