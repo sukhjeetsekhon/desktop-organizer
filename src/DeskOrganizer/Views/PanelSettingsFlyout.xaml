@@ -21,7 +21,7 @@
                 <ToggleSwitch x:Name="NavInTabToggle" Header="Open Subfolders Inside Tab" Toggled="Behavior_Changed" />
             </StackPanel>
 
-            <MenuFlyoutSeparator />
+            <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
 
             <!-- Style Presets -->
             <StackPanel Spacing="6">
@@ -45,7 +45,7 @@
                 <Button Content="Apply This Style to All Panels" HorizontalAlignment="Stretch" Click="ApplyAll_Click" />
             </StackPanel>
 
-            <MenuFlyoutSeparator />
+            <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
 
             <!-- Infill & Backdrop -->
             <StackPanel Spacing="6">
@@ -75,7 +75,7 @@
                 <Slider x:Name="HeaderOpacitySlider" Header="Header Opacity" Minimum="0" Maximum="1" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
             </StackPanel>
 
-            <MenuFlyoutSeparator />
+            <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
 
             <!-- Custom Background Image -->
             <StackPanel Spacing="6">
@@ -97,7 +97,7 @@
                 <Slider x:Name="ImageOpacitySlider" Header="Image Opacity" Minimum="0" Maximum="1" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
             </StackPanel>
 
-            <MenuFlyoutSeparator />
+            <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
 
             <!-- Border & Shape -->
             <StackPanel Spacing="6">
@@ -114,7 +114,7 @@
                 <Slider x:Name="CornerRadiusSlider" Header="Corner Radius" Minimum="0" Maximum="28" StepFrequency="1" ValueChanged="StyleSlider_Changed" />
             </StackPanel>
 
-            <MenuFlyoutSeparator />
+            <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
 
             <!-- Custom Shadow -->
             <StackPanel Spacing="6">
@@ -133,7 +133,7 @@
                 <Slider x:Name="ShadowOffsetYSlider" Header="Shadow Vertical Offset" Minimum="-20" Maximum="24" StepFrequency="1" ValueChanged="StyleSlider_Changed" />
             </StackPanel>
 
-            <MenuFlyoutSeparator />
+            <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
 
             <!-- Layout & Typography -->
             <StackPanel Spacing="6">
@@ -152,7 +152,7 @@
                 <ToggleSwitch x:Name="ShowHiddenToggle" Header="Show Hidden Files" Toggled="FileToggle_Changed" />
             </StackPanel>
 
-            <MenuFlyoutSeparator />
+            <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
 
             <Button Content="Delete This Panel" HorizontalAlignment="Stretch" Click="DeletePanel_Click" Foreground="#F87171" />
         </StackPanel>

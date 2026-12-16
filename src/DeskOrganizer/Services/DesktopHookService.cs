@@ -4,14 +4,15 @@ using System.Text;
 namespace DeskOrganizer.Services;
 
 /// <summary>
-/// Manages global hotkeys (Peek, Toggle All, Page Left/Right) and low-level desktop double-click detection.
+/// Manages global hotkeys (Peek, Toggle All, Page Left/Right) and low-level desktop double-click detection
+/// on a dedicated background message-pump thread so UI work never lags the system mouse cursor.
 /// </summary>
 public sealed class DesktopHookService : IDisposable
 {
     private const int WH_MOUSE_LL = 14;
-    private const int WM_LBUTTONDBLCLK = 0x0203;
     private const int WM_LBUTTONDOWN = 0x0201;
     private const int WM_HOTKEY = 0x0312;
+    private const uint WM_QUIT = 0x0012;
 
     private const uint MOD_ALT = 0x0001;
     private const uint MOD_CONTROL = 0x0002;
@@ -31,6 +32,8 @@ public sealed class DesktopHookService : IDisposable
 
     private readonly WndProcDelegate _wndProc;
     private readonly LowLevelMouseProc _mouseProc;
+    private readonly Thread _hookThread;
+    private uint _hookThreadId;
     private IntPtr _msgHwnd;
     private IntPtr _mouseHook;
     private long _lastDesktopClickTick;
@@ -52,9 +55,29 @@ public sealed class DesktopHookService : IDisposable
         _wndProc = MessageWindowProc;
         _mouseProc = MouseHookProc;
 
+        _hookThread = new Thread(HookThreadLoop)
+        {
+            IsBackground = true,
+            Name = "DeskOrganizer_HookPump",
+            Priority = ThreadPriority.Highest
+        };
+        _hookThread.Start();
+    }
+
+    private void HookThreadLoop()
+    {
+        _hookThreadId = GetCurrentThreadId();
         CreateMessageWindow();
         RegisterHotkeys();
         InstallMouseHook();
+
+        while (GetMessage(out var msg, IntPtr.Zero, 0, 0) > 0)
+        {
+            TranslateMessage(ref msg);
+            DispatchMessage(ref msg);
+        }
+
+        CleanupHooks();
     }
 
     private void CreateMessageWindow()
@@ -121,10 +144,15 @@ public sealed class DesktopHookService : IDisposable
                 Math.Abs(hookStruct.pt.Y - _lastClickY) <= 6)
             {
                 _lastDesktopClickTick = 0;
-                if (IsPointOnDesktop(hookStruct.pt))
+                var pt = hookStruct.pt;
+                // Offload WindowFromPoint/GetClassName so the hook returns immediately
+                ThreadPool.QueueUserWorkItem(_ =>
                 {
-                    _onToggleAll();
-                }
+                    if (IsPointOnDesktop(pt))
+                    {
+                        _onToggleAll();
+                    }
+                });
             }
             else
             {
@@ -148,11 +176,8 @@ public sealed class DesktopHookService : IDisposable
         return cls is "SysListView32" or "FolderView" or "WorkerW" or "Progman" or "SHELLDLL_DefView";
     }
 
-    public void Dispose()
+    private void CleanupHooks()
     {
-        if (_disposed) return;
-        _disposed = true;
-
         if (_mouseHook != IntPtr.Zero)
         {
             UnhookWindowsHookEx(_mouseHook);
@@ -170,11 +195,32 @@ public sealed class DesktopHookService : IDisposable
         }
     }
 
+    public void Dispose()
+    {
+        if (_disposed) return;
+        _disposed = true;
+        if (_hookThreadId != 0)
+        {
+            PostThreadMessage(_hookThreadId, WM_QUIT, IntPtr.Zero, IntPtr.Zero);
+        }
+    }
+
     private delegate IntPtr WndProcDelegate(IntPtr hWnd, uint msg, IntPtr wParam, IntPtr lParam);
     private delegate IntPtr LowLevelMouseProc(int nCode, IntPtr wParam, IntPtr lParam);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct POINT { public int X; public int Y; }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MSG
+    {
+        public IntPtr hwnd;
+        public uint message;
+        public IntPtr wParam;
+        public IntPtr lParam;
+        public uint time;
+        public POINT pt;
+    }
 
     [StructLayout(LayoutKind.Sequential)]
     private struct MSLLHOOKSTRUCT
@@ -202,6 +248,21 @@ public sealed class DesktopHookService : IDisposable
         public string lpszClassName;
         public IntPtr hIconSm;
     }
+
+    [DllImport("kernel32.dll")]
+    private static extern uint GetCurrentThreadId();
+
+    [DllImport("user32.dll")]
+    private static extern int GetMessage(out MSG lpMsg, IntPtr hWnd, uint wMsgFilterMin, uint wMsgFilterMax);
+
+    [DllImport("user32.dll")]
+    private static extern bool TranslateMessage(ref MSG lpMsg);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr DispatchMessage(ref MSG lpMsg);
+
+    [DllImport("user32.dll")]
+    private static extern bool PostThreadMessage(uint idThread, uint Msg, IntPtr wParam, IntPtr lParam);
 
     [DllImport("user32.dll", CharSet = CharSet.Unicode)]
     private static extern ushort RegisterClassEx(ref WNDCLASSEX lpwcx);

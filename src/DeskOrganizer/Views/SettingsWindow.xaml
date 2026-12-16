@@ -19,7 +19,7 @@
                 <Slider x:Name="SnapThresholdSlider" Header="Snap Threshold (px)" Minimum="4" Maximum="24" StepFrequency="1" ValueChanged="SnapSlider_Changed" />
             </StackPanel>
 
-            <MenuFlyoutSeparator />
+            <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
 
             <StackPanel Spacing="8">
                 <TextBlock Text="Desktop Pages &amp; Shortcuts" FontSize="14" FontWeight="SemiBold" Opacity="0.8" />
@@ -35,7 +35,7 @@
                     TextWrapping="Wrap" />
             </StackPanel>
 
-            <MenuFlyoutSeparator />
+            <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
 
             <StackPanel Spacing="4">
                 <TextBlock Text="Configuration File" FontSize="14" FontWeight="SemiBold" Opacity="0.8" />
