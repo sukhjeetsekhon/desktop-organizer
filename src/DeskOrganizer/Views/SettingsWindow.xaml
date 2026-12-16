@@ -16,7 +16,7 @@
                 <ToggleSwitch x:Name="StartupToggle" Header="Run on Windows Startup" Toggled="Setting_Changed" />
                 <ToggleSwitch x:Name="DoubleClickToggle" Header="Double-click empty Desktop to hide/show all panels" Toggled="Setting_Changed" />
                 <ToggleSwitch x:Name="SnapToggle" Header="Magnetic edge snapping between panels" Toggled="Setting_Changed" />
-                <Slider x:Name="SnapThresholdSlider" Header="Snap Threshold (px)" Minimum="4" Maximum="24" StepFrequency="1" ValueChanged="SnapSlider_Changed" />
+                <Slider x:Name="SnapThresholdSlider" Header="Snap Threshold (px)" Maximum="24" Minimum="4" StepFrequency="1" ValueChanged="SnapSlider_Changed" />
             </StackPanel>
 
             <Border Height="1" Background="#22FFFFFF" Margin="0,4" />

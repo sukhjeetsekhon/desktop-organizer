@@ -63,7 +63,7 @@
                     <TextBox x:Name="InfillColorBox" Header="Infill Color (#RRGGBB)" TextChanged="ColorBox_TextChanged" />
                     <Button x:Name="InfillColorBtn" Grid.Column="1" VerticalAlignment="Bottom" Width="36" Height="32" Click="ColorPickerBtn_Click" Tag="Infill" />
                 </Grid>
-                <Slider x:Name="InfillOpacitySlider" Header="Infill Opacity" Minimum="0" Maximum="1" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
+                <Slider x:Name="InfillOpacitySlider" Header="Infill Opacity" Maximum="1" Minimum="0" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -72,7 +72,7 @@
                     <TextBox x:Name="HeaderColorBox" Header="Header Color (#RRGGBB)" TextChanged="ColorBox_TextChanged" />
                     <Button x:Name="HeaderColorBtn" Grid.Column="1" VerticalAlignment="Bottom" Width="36" Height="32" Click="ColorPickerBtn_Click" Tag="Header" />
                 </Grid>
-                <Slider x:Name="HeaderOpacitySlider" Header="Header Opacity" Minimum="0" Maximum="1" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
+                <Slider x:Name="HeaderOpacitySlider" Header="Header Opacity" Maximum="1" Minimum="0" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
             </StackPanel>
 
             <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
@@ -94,7 +94,7 @@
                     <ComboBoxItem Content="Stretch" Tag="Fill" />
                     <ComboBoxItem Content="Center (None)" Tag="None" />
                 </ComboBox>
-                <Slider x:Name="ImageOpacitySlider" Header="Image Opacity" Minimum="0" Maximum="1" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
+                <Slider x:Name="ImageOpacitySlider" Header="Image Opacity" Maximum="1" Minimum="0" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
             </StackPanel>
 
             <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
@@ -110,8 +110,8 @@
                     <TextBox x:Name="BorderColorBox" Header="Border Color (#AARRGGBB)" TextChanged="ColorBox_TextChanged" />
                     <Button x:Name="BorderColorBtn" Grid.Column="1" VerticalAlignment="Bottom" Width="36" Height="32" Click="ColorPickerBtn_Click" Tag="Border" />
                 </Grid>
-                <Slider x:Name="BorderThicknessSlider" Header="Border Thickness" Minimum="0" Maximum="6" StepFrequency="0.5" ValueChanged="StyleSlider_Changed" />
-                <Slider x:Name="CornerRadiusSlider" Header="Corner Radius" Minimum="0" Maximum="28" StepFrequency="1" ValueChanged="StyleSlider_Changed" />
+                <Slider x:Name="BorderThicknessSlider" Header="Border Thickness" Maximum="6" Minimum="0" StepFrequency="0.5" ValueChanged="StyleSlider_Changed" />
+                <Slider x:Name="CornerRadiusSlider" Header="Corner Radius" Maximum="28" Minimum="0" StepFrequency="1" ValueChanged="StyleSlider_Changed" />
             </StackPanel>
 
             <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
@@ -128,9 +128,9 @@
                     <TextBox x:Name="ShadowColorBox" Header="Shadow Color (#RRGGBB)" TextChanged="ColorBox_TextChanged" />
                     <Button x:Name="ShadowColorBtn" Grid.Column="1" VerticalAlignment="Bottom" Width="36" Height="32" Click="ColorPickerBtn_Click" Tag="Shadow" />
                 </Grid>
-                <Slider x:Name="ShadowOpacitySlider" Header="Shadow Opacity" Minimum="0" Maximum="1" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
-                <Slider x:Name="ShadowBlurSlider" Header="Shadow Blur Radius" Minimum="0" Maximum="48" StepFrequency="1" ValueChanged="StyleSlider_Changed" />
-                <Slider x:Name="ShadowOffsetYSlider" Header="Shadow Vertical Offset" Minimum="-20" Maximum="24" StepFrequency="1" ValueChanged="StyleSlider_Changed" />
+                <Slider x:Name="ShadowOpacitySlider" Header="Shadow Opacity" Maximum="1" Minimum="0" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
+                <Slider x:Name="ShadowBlurSlider" Header="Shadow Blur Radius" Maximum="48" Minimum="0" StepFrequency="1" ValueChanged="StyleSlider_Changed" />
+                <Slider x:Name="ShadowOffsetYSlider" Header="Shadow Vertical Offset" Maximum="24" Minimum="-20" StepFrequency="1" ValueChanged="StyleSlider_Changed" />
             </StackPanel>
 
             <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
@@ -138,8 +138,8 @@
             <!-- Layout & Typography -->
             <StackPanel Spacing="6">
                 <TextBlock Text="Layout &amp; Files" FontSize="12" FontWeight="SemiBold" Opacity="0.7" />
-                <Slider x:Name="IconSizeSlider" Header="Icon Size" Minimum="24" Maximum="96" StepFrequency="2" ValueChanged="StyleSlider_Changed" />
-                <Slider x:Name="FontSizeSlider" Header="Label Font Size" Minimum="9" Maximum="18" StepFrequency="0.5" ValueChanged="StyleSlider_Changed" />
+                <Slider x:Name="IconSizeSlider" Header="Icon Size" Maximum="96" Minimum="24" StepFrequency="2" ValueChanged="StyleSlider_Changed" />
+                <Slider x:Name="FontSizeSlider" Header="Label Font Size" Maximum="18" Minimum="9" StepFrequency="0.5" ValueChanged="StyleSlider_Changed" />
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
