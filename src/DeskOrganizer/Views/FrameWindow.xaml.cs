@@ -1106,17 +1106,32 @@ public sealed partial class FrameWindow : Window
             return;
 
         var tab = GetActiveTab();
-        if ((vm.IsFolder || Directory.Exists(vm.Path)) &&
-            tab is not null &&
-            _config.SubfolderNavMode == SubfolderNavMode.NavigateInTab)
+        if (tab is not null && _config.SubfolderNavMode == SubfolderNavMode.NavigateInTab)
         {
-            if (SearchBar.Visibility == Visibility.Visible)
+            string? folderTarget = null;
+            if (vm.IsFolder || Directory.Exists(vm.Path))
             {
-                SearchBox.Text = string.Empty;
-                SearchBar.Visibility = Visibility.Collapsed;
+                folderTarget = vm.Path;
             }
-            NavigateTo(vm.Path);
-            return;
+            else
+            {
+                var resolved = DragDropService.TryResolveShortcutTarget(vm.Path);
+                if (!string.IsNullOrWhiteSpace(resolved) && Directory.Exists(resolved))
+                {
+                    folderTarget = resolved;
+                }
+            }
+
+            if (!string.IsNullOrWhiteSpace(folderTarget))
+            {
+                if (SearchBar.Visibility == Visibility.Visible)
+                {
+                    SearchBox.Text = string.Empty;
+                    SearchBar.Visibility = Visibility.Collapsed;
+                }
+                NavigateTo(folderTarget);
+                return;
+            }
         }
 
         try

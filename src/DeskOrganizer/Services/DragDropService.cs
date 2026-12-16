@@ -195,6 +195,26 @@ public sealed class DragDropService
         }
     }
 
+    public static string? TryResolveShortcutTarget(string path)
+    {
+        if (!path.EndsWith(".lnk", StringComparison.OrdinalIgnoreCase) || !File.Exists(path))
+            return null;
+
+        try
+        {
+            var link = (IShellLinkW)new ShellLink();
+            ((IPersistFile)link).Load(path, 0);
+            var sb = new System.Text.StringBuilder(260);
+            link.GetPath(sb, sb.Capacity, IntPtr.Zero, 0);
+            var target = sb.ToString();
+            return string.IsNullOrWhiteSpace(target) ? null : target;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     private static void CreateShortcut(string shortcutPath, string targetPath)
     {
         try
