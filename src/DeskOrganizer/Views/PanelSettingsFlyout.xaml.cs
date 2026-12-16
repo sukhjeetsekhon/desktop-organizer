@@ -47,6 +47,7 @@ public sealed partial class PanelSettingsFlyout : UserControl
         _onDeletePanel = onDeletePanel;
 
         InitializeComponent();
+        _isLoading = true;
         ConfigureSliderRanges();
         LoadFromConfig();
     }
@@ -230,8 +231,8 @@ public sealed partial class PanelSettingsFlyout : UserControl
         s.ShadowOpacity = ShadowOpacitySlider.Value;
         s.ShadowBlurRadius = ShadowBlurSlider.Value;
         s.ShadowOffsetY = ShadowOffsetYSlider.Value;
-        s.IconSize = IconSizeSlider.Value;
-        s.FontSize = FontSizeSlider.Value;
+        s.IconSize = Math.Max(16.0, IconSizeSlider.Value);
+        s.FontSize = Math.Max(6.0, FontSizeSlider.Value);
         _onAppearanceChanged();
     }
 

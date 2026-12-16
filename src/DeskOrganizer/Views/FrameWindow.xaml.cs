@@ -228,10 +228,12 @@ public sealed partial class FrameWindow : Window
         PanelBorder.CornerRadius = new CornerRadius(style.CornerRadius);
 
         var labelBrush = new SolidColorBrush(ParseColor(style.LabelColor, 1.0));
+        var safeFontSize = Math.Max(6.0, style.FontSize);
+        var safeIconSize = Math.Max(16.0, style.IconSize);
         foreach (var vm in _items)
         {
-            vm.IconSize = style.IconSize;
-            vm.FontSize = style.FontSize;
+            vm.IconSize = safeIconSize;
+            vm.FontSize = safeFontSize;
             vm.LabelBrush = labelBrush;
         }
 
