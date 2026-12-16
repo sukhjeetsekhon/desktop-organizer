@@ -1,15 +1,18 @@
 using System.Collections.ObjectModel;
 using System.Diagnostics;
+using System.Numerics;
 using System.Runtime.InteropServices;
 using DeskOrganizer.Interop;
 using DeskOrganizer.Models;
 using DeskOrganizer.Services;
 using DeskOrganizer.ViewModels;
 using Microsoft.UI;
+using Microsoft.UI.Composition;
 using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Windowing;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
+using Microsoft.UI.Xaml.Hosting;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
@@ -35,12 +38,17 @@ public sealed partial class FrameWindow : Window
     private readonly SearchService _searchService;
     private readonly DragDropService _dragDropService;
     private readonly VirtualDesktopService _virtualDesktopService;
+    private readonly PresetService _presetService;
     private readonly Func<FrameWindow, int, int, PointInt32> _snapPosition;
+    private readonly Action<PanelStyleConfig> _onApplyStyleToAll;
     private readonly Action<FrameWindow> _onDeletePanel;
     private readonly Action _onConfigChanged;
     private readonly Win32WindowHelper _win32Helper;
     private readonly FolderWatcherService _watcherService;
     private readonly IntPtr _hwnd;
+
+    private SpriteVisual? _shadowVisual;
+    private DropShadow? _dropShadow;
 
     private readonly ObservableCollection<FrameItemViewModel> _items = [];
     private string? _currentSubfolderPath;
@@ -59,7 +67,9 @@ public sealed partial class FrameWindow : Window
         SearchService searchService,
         DragDropService dragDropService,
         VirtualDesktopService virtualDesktopService,
+        PresetService presetService,
         Func<FrameWindow, int, int, PointInt32> snapPosition,
+        Action<PanelStyleConfig> onApplyStyleToAll,
         Action<FrameWindow> onDeletePanel,
         Action onConfigChanged)
     {
@@ -68,7 +78,9 @@ public sealed partial class FrameWindow : Window
         _searchService = searchService;
         _dragDropService = dragDropService;
         _virtualDesktopService = virtualDesktopService;
+        _presetService = presetService;
         _snapPosition = snapPosition;
+        _onApplyStyleToAll = onApplyStyleToAll;
         _onDeletePanel = onDeletePanel;
         _onConfigChanged = onConfigChanged;
         _expandedHeight = config.Height;
@@ -92,6 +104,7 @@ public sealed partial class FrameWindow : Window
                 }
             }));
 
+        InitializeDropShadow();
         ConfigurePresenter();
         ApplyStyle();
         BuildTabs();
@@ -126,7 +139,7 @@ public sealed partial class FrameWindow : Window
             presenter.IsMaximizable = false;
         }
 
-        var targetHeight = _config.IsRolledUp ? 36 : (int)_config.Height;
+        var targetHeight = _config.IsRolledUp ? GetCollapsedPixelHeight() : (int)_config.Height;
         SetRolledUpVisualState(_config.IsRolledUp);
         AppWindow.MoveAndResize(new RectInt32(
             (int)_config.X,
@@ -155,10 +168,51 @@ public sealed partial class FrameWindow : Window
         }
     }
 
+    private void InitializeDropShadow()
+    {
+        var compositor = ElementCompositionPreview.GetElementVisual(ShadowHost).Compositor;
+        _dropShadow = compositor.CreateDropShadow();
+        _shadowVisual = compositor.CreateSpriteVisual();
+        _shadowVisual.Shadow = _dropShadow;
+        ElementCompositionPreview.SetElementChildVisual(ShadowHost, _shadowVisual);
+    }
+
+    private void PanelBorder_SizeChanged(object sender, SizeChangedEventArgs e)
+    {
+        if (_shadowVisual is not null)
+        {
+            _shadowVisual.Size = new Vector2((float)e.NewSize.Width, (float)e.NewSize.Height);
+        }
+    }
+
+    private double GetDpiScale()
+    {
+        var dpi = GetDpiForWindow(_hwnd);
+        return dpi > 0 ? dpi / 96.0 : 1.0;
+    }
+
+    private int GetCollapsedPixelHeight()
+    {
+        var shadowMargin = _config.Style.ShadowEnabled ? 20.0 : 0.0;
+        var logicalHeight = 36.0 + (_config.Style.BorderThickness * 2.0) + shadowMargin + 4.0;
+        return (int)Math.Ceiling(logicalHeight * GetDpiScale());
+    }
+
     public void ApplyStyle()
     {
         var style = _config.Style;
         TitleText.Text = _config.Title;
+
+        RootContainer.Padding = new Thickness(style.ShadowEnabled ? 10 : 0);
+
+        if (_dropShadow is not null && _shadowVisual is not null)
+        {
+            _dropShadow.Color = ParseColor(style.ShadowColor, 1.0);
+            _dropShadow.Opacity = style.ShadowEnabled ? (float)Math.Clamp(style.ShadowOpacity, 0, 1) : 0f;
+            _dropShadow.BlurRadius = (float)Math.Clamp(style.ShadowBlurRadius, 0, 72);
+            _dropShadow.Offset = new Vector3((float)style.ShadowOffsetX, (float)style.ShadowOffsetY, 0f);
+            _shadowVisual.Size = new Vector2((float)PanelBorder.ActualWidth, (float)PanelBorder.ActualHeight);
+        }
 
         SystemBackdrop = style.BackdropMode switch
         {
@@ -172,6 +226,14 @@ public sealed partial class FrameWindow : Window
         PanelBorder.BorderBrush = new SolidColorBrush(ParseColor(style.BorderColor, 1.0));
         PanelBorder.BorderThickness = new Thickness(style.BorderThickness);
         PanelBorder.CornerRadius = new CornerRadius(style.CornerRadius);
+
+        var labelBrush = new SolidColorBrush(ParseColor(style.LabelColor, 1.0));
+        foreach (var vm in _items)
+        {
+            vm.IconSize = style.IconSize;
+            vm.FontSize = style.FontSize;
+            vm.LabelBrush = labelBrush;
+        }
 
         if (!string.IsNullOrWhiteSpace(style.BackgroundImagePath) && File.Exists(style.BackgroundImagePath))
         {
@@ -418,7 +480,7 @@ public sealed partial class FrameWindow : Window
     {
         IconSize = _config.Style.IconSize,
         FontSize = _config.Style.FontSize,
-        LabelColorHex = _config.Style.LabelColor
+        LabelBrush = new SolidColorBrush(ParseColor(_config.Style.LabelColor, 1.0))
     };
 
     private async Task LoadIconsAsync(List<FrameItemViewModel> vms, CancellationToken ct)
@@ -523,9 +585,11 @@ public sealed partial class FrameWindow : Window
         _iconLoadCts?.Dispose();
         _iconLoadCts = new CancellationTokenSource();
 
+        var labelBrush = new SolidColorBrush(ParseColor(_config.Style.LabelColor, 1.0));
         _items.Clear();
         foreach (var item in results)
         {
+            item.LabelBrush = labelBrush;
             _items.Add(item);
         }
 
@@ -668,7 +732,7 @@ public sealed partial class FrameWindow : Window
         {
             _hoverExpanded = false;
             SetRolledUpVisualState(true);
-            AppWindow.Resize(new SizeInt32(AppWindow.Size.Width, 36));
+            AppWindow.Resize(new SizeInt32(AppWindow.Size.Width, GetCollapsedPixelHeight()));
         }
     }
 
@@ -781,7 +845,7 @@ public sealed partial class FrameWindow : Window
     {
         _config.IsRolledUp = !_config.IsRolledUp;
         _hoverExpanded = false;
-        var newHeight = _config.IsRolledUp ? 36 : (int)Math.Max(_expandedHeight, 120);
+        var newHeight = _config.IsRolledUp ? GetCollapsedPixelHeight() : (int)Math.Max(_expandedHeight, 120);
         SetRolledUpVisualState(_config.IsRolledUp);
         AppWindow.Resize(new SizeInt32(AppWindow.Size.Width, newHeight));
         _onConfigChanged();
@@ -789,53 +853,35 @@ public sealed partial class FrameWindow : Window
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
-        var flyout = new MenuFlyout();
+        var flyout = new Flyout();
+        var panelSettings = new PanelSettingsFlyout(
+            _config,
+            _presetService,
+            _hwnd,
+            onAppearanceChanged: () =>
+            {
+                ApplyStyle();
+                _onConfigChanged();
+            },
+            onItemsChanged: () =>
+            {
+                RefreshCurrentView();
+                _onConfigChanged();
+            },
+            onBehaviorChanged: () =>
+            {
+                if (AppWindow.Presenter is OverlappedPresenter p) p.IsResizable = !_config.IsLocked;
+                _win32Helper.PinToBottom = !_config.BringToFront;
+                _onConfigChanged();
+            },
+            onApplyStyleToAll: style => _onApplyStyleToAll(style),
+            onDeletePanel: () =>
+            {
+                flyout.Hide();
+                _onDeletePanel(this);
+            });
 
-        var lockItem = new ToggleMenuFlyoutItem { Text = "Lock Position & Size", IsChecked = _config.IsLocked };
-        lockItem.Click += (_, _) =>
-        {
-            _config.IsLocked = lockItem.IsChecked;
-            if (AppWindow.Presenter is OverlappedPresenter p) p.IsResizable = !_config.IsLocked;
-            _onConfigChanged();
-        };
-
-        var bringToFrontItem = new ToggleMenuFlyoutItem { Text = "Keep Above Windows", IsChecked = _config.BringToFront };
-        bringToFrontItem.Click += (_, _) =>
-        {
-            _config.BringToFront = bringToFrontItem.IsChecked;
-            _win32Helper.PinToBottom = !_config.BringToFront;
-            _onConfigChanged();
-        };
-
-        var rollHoverItem = new ToggleMenuFlyoutItem { Text = "Roll Up on Hover", IsChecked = _config.RollUpOnHover };
-        rollHoverItem.Click += (_, _) =>
-        {
-            _config.RollUpOnHover = rollHoverItem.IsChecked;
-            _onConfigChanged();
-        };
-
-        var navInTabItem = new ToggleMenuFlyoutItem
-        {
-            Text = "Open Subfolders Inside Tab",
-            IsChecked = _config.SubfolderNavMode == SubfolderNavMode.NavigateInTab
-        };
-        navInTabItem.Click += (_, _) =>
-        {
-            _config.SubfolderNavMode = navInTabItem.IsChecked
-                ? SubfolderNavMode.NavigateInTab
-                : SubfolderNavMode.OpenInExplorer;
-            _onConfigChanged();
-        };
-
-        var deletePanelItem = new MenuFlyoutItem { Text = "Delete This Panel" };
-        deletePanelItem.Click += (_, _) => _onDeletePanel(this);
-
-        flyout.Items.Add(lockItem);
-        flyout.Items.Add(bringToFrontItem);
-        flyout.Items.Add(rollHoverItem);
-        flyout.Items.Add(navInTabItem);
-        flyout.Items.Add(new MenuFlyoutSeparator());
-        flyout.Items.Add(deletePanelItem);
+        flyout.Content = panelSettings;
         flyout.ShowAt(SettingsButton);
     }
 
@@ -916,4 +962,7 @@ public sealed partial class FrameWindow : Window
     [DllImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool GetCursorPos(out POINT lpPoint);
+
+    [DllImport("user32.dll")]
+    private static extern uint GetDpiForWindow(IntPtr hwnd);
 }

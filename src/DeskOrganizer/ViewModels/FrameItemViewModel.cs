@@ -11,7 +11,7 @@ public sealed class FrameItemViewModel : ObservableObject
 {
     private ImageSource? _icon;
     private double _iconSize = 48.0;
-    private string _labelColorHex = "#F5F5F7";
+    private Brush _labelBrush = new SolidColorBrush(Windows.UI.Color.FromArgb(255, 245, 245, 247));
     private double _fontSize = 11.5;
 
     public FrameItemViewModel(FrameItem model, string? relativePathSubtitle = null)
@@ -38,10 +38,10 @@ public sealed class FrameItemViewModel : ObservableObject
         set => SetProperty(ref _iconSize, value);
     }
 
-    public string LabelColorHex
+    public Brush LabelBrush
     {
-        get => _labelColorHex;
-        set => SetProperty(ref _labelColorHex, value);
+        get => _labelBrush;
+        set => SetProperty(ref _labelBrush, value);
     }
 
     public double FontSize

@@ -13,6 +13,8 @@ public sealed class TrayIconHost : IDisposable
     private readonly TaskbarIcon _trayIcon;
     private readonly Action _onNewPanel;
     private readonly Action _onTogglePanels;
+    private readonly Action<int> _onSwitchPage;
+    private readonly Action _onOpenSettings;
     private readonly Func<bool> _isStartupEnabled;
     private readonly Action<bool> _onToggleStartup;
     private readonly Action _onExit;
@@ -20,12 +22,16 @@ public sealed class TrayIconHost : IDisposable
     public TrayIconHost(
         Action onNewPanel,
         Action onTogglePanels,
+        Action<int> onSwitchPage,
+        Action onOpenSettings,
         Func<bool> isStartupEnabled,
         Action<bool> onToggleStartup,
         Action onExit)
     {
         _onNewPanel = onNewPanel;
         _onTogglePanels = onTogglePanels;
+        _onSwitchPage = onSwitchPage;
+        _onOpenSettings = onOpenSettings;
         _isStartupEnabled = isStartupEnabled;
         _onToggleStartup = onToggleStartup;
         _onExit = onExit;
@@ -60,6 +66,15 @@ public sealed class TrayIconHost : IDisposable
         var toggleItem = new MenuFlyoutItem { Text = "Show / Hide All Panels" };
         toggleItem.Click += (_, _) => _onTogglePanels();
 
+        var prevPageItem = new MenuFlyoutItem { Text = "Previous Desktop Page" };
+        prevPageItem.Click += (_, _) => _onSwitchPage(-1);
+
+        var nextPageItem = new MenuFlyoutItem { Text = "Next Desktop Page" };
+        nextPageItem.Click += (_, _) => _onSwitchPage(1);
+
+        var settingsItem = new MenuFlyoutItem { Text = "Settings..." };
+        settingsItem.Click += (_, _) => _onOpenSettings();
+
         var startupItem = new ToggleMenuFlyoutItem
         {
             Text = "Run on Windows Startup",
@@ -73,6 +88,10 @@ public sealed class TrayIconHost : IDisposable
         menu.Items.Add(newPanelItem);
         menu.Items.Add(toggleItem);
         menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(prevPageItem);
+        menu.Items.Add(nextPageItem);
+        menu.Items.Add(new MenuFlyoutSeparator());
+        menu.Items.Add(settingsItem);
         menu.Items.Add(startupItem);
         menu.Items.Add(new MenuFlyoutSeparator());
         menu.Items.Add(exitItem);

@@ -1,0 +1,46 @@
+<Window
+    x:Class="DeskOrganizer.Views.SettingsWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Title="DeskOrganizer Settings">
+
+    <ScrollViewer Padding="24">
+        <StackPanel Spacing="16" MaxWidth="480">
+            <TextBlock Text="DeskOrganizer Settings" FontSize="22" FontWeight="SemiBold" />
+
+            <StackPanel Spacing="8">
+                <TextBlock Text="Startup &amp; Behavior" FontSize="14" FontWeight="SemiBold" Opacity="0.8" />
+                <ToggleSwitch x:Name="StartupToggle" Header="Run on Windows Startup" Toggled="Setting_Changed" />
+                <ToggleSwitch x:Name="DoubleClickToggle" Header="Double-click empty Desktop to hide/show all panels" Toggled="Setting_Changed" />
+                <ToggleSwitch x:Name="SnapToggle" Header="Magnetic edge snapping between panels" Toggled="Setting_Changed" />
+                <Slider x:Name="SnapThresholdSlider" Header="Snap Threshold (px)" Minimum="4" Maximum="24" StepFrequency="1" ValueChanged="SnapSlider_Changed" />
+            </StackPanel>
+
+            <MenuFlyoutSeparator />
+
+            <StackPanel Spacing="8">
+                <TextBlock Text="Desktop Pages &amp; Shortcuts" FontSize="14" FontWeight="SemiBold" Opacity="0.8" />
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                    <Button Content="Previous Page" Click="PrevPage_Click" />
+                    <TextBlock x:Name="PageLabel" VerticalAlignment="Center" FontWeight="SemiBold" />
+                    <Button Content="Next Page" Click="NextPage_Click" />
+                </StackPanel>
+                <TextBlock
+                    Text="Hotkeys: Ctrl+Alt+D (Hide/Show All)  •  Ctrl+Alt+Space (Peek)  •  Ctrl+Alt+Left/Right (Pages)"
+                    FontSize="12"
+                    Opacity="0.7"
+                    TextWrapping="Wrap" />
+            </StackPanel>
+
+            <MenuFlyoutSeparator />
+
+            <StackPanel Spacing="4">
+                <TextBlock Text="Configuration File" FontSize="14" FontWeight="SemiBold" Opacity="0.8" />
+                <TextBlock x:Name="ConfigPathText" FontSize="12" Opacity="0.7" IsTextSelectionEnabled="True" TextWrapping="Wrap" />
+            </StackPanel>
+        </StackPanel>
+    </ScrollViewer>
+</Window>

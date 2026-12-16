@@ -50,8 +50,7 @@ public sealed class SearchService
                             results.Add(new FrameItemViewModel(item, searchAllTabs ? tab.Title : null)
                             {
                                 IconSize = panel.Style.IconSize,
-                                FontSize = panel.Style.FontSize,
-                                LabelColorHex = panel.Style.LabelColor
+                                FontSize = panel.Style.FontSize
                             });
                         }
                     }
@@ -115,8 +114,7 @@ public sealed class SearchService
                             subtitle)
                         {
                             IconSize = panel.Style.IconSize,
-                            FontSize = panel.Style.FontSize,
-                            LabelColorHex = panel.Style.LabelColor
+                            FontSize = panel.Style.FontSize
                         });
                     }
                 }

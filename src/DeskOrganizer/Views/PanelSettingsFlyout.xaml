@@ -1,0 +1,160 @@
+<UserControl
+    x:Class="DeskOrganizer.Views.PanelSettingsFlyout"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Width="330">
+
+    <ScrollViewer MaxHeight="520" VerticalScrollBarVisibility="Auto" Padding="4,0,10,4">
+        <StackPanel Spacing="12">
+            <TextBlock Text="Customize Panel" FontSize="15" FontWeight="SemiBold" />
+
+            <!-- General -->
+            <StackPanel Spacing="6">
+                <TextBlock Text="General" FontSize="12" FontWeight="SemiBold" Opacity="0.7" />
+                <TextBox x:Name="TitleBox" Header="Panel Title" TextChanged="TitleBox_TextChanged" />
+                <ToggleSwitch x:Name="LockToggle" Header="Lock Position &amp; Size" Toggled="Behavior_Changed" />
+                <ToggleSwitch x:Name="TopmostToggle" Header="Keep Above Windows" Toggled="Behavior_Changed" />
+                <ToggleSwitch x:Name="RollHoverToggle" Header="Roll Up on Hover" Toggled="Behavior_Changed" />
+                <ToggleSwitch x:Name="NavInTabToggle" Header="Open Subfolders Inside Tab" Toggled="Behavior_Changed" />
+            </StackPanel>
+
+            <MenuFlyoutSeparator />
+
+            <!-- Style Presets -->
+            <StackPanel Spacing="6">
+                <TextBlock Text="Style Presets" FontSize="12" FontWeight="SemiBold" Opacity="0.7" />
+                <Grid ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <ComboBox x:Name="PresetCombo" Grid.Column="0" HorizontalAlignment="Stretch" DisplayMemberPath="Name" />
+                    <Button Grid.Column="1" Content="Apply" Click="ApplyPreset_Click" />
+                </Grid>
+                <Grid ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="NewPresetNameBox" Grid.Column="0" PlaceholderText="New preset name..." />
+                    <Button Grid.Column="1" Content="Save" Click="SavePreset_Click" />
+                </Grid>
+                <Button Content="Apply This Style to All Panels" HorizontalAlignment="Stretch" Click="ApplyAll_Click" />
+            </StackPanel>
+
+            <MenuFlyoutSeparator />
+
+            <!-- Infill & Backdrop -->
+            <StackPanel Spacing="6">
+                <TextBlock Text="Infill &amp; Backdrop" FontSize="12" FontWeight="SemiBold" Opacity="0.7" />
+                <ComboBox x:Name="BackdropCombo" Header="Backdrop Mode" HorizontalAlignment="Stretch" SelectionChanged="StyleCombo_Changed">
+                    <ComboBoxItem Content="Acrylic" Tag="Acrylic" />
+                    <ComboBoxItem Content="Mica" Tag="Mica" />
+                    <ComboBoxItem Content="Solid" Tag="Solid" />
+                </ComboBox>
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="InfillColorBox" Header="Infill Color (#RRGGBB)" TextChanged="ColorBox_TextChanged" />
+                    <Button x:Name="InfillColorBtn" Grid.Column="1" VerticalAlignment="Bottom" Width="36" Height="32" Click="ColorPickerBtn_Click" Tag="Infill" />
+                </Grid>
+                <Slider x:Name="InfillOpacitySlider" Header="Infill Opacity" Minimum="0" Maximum="1" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="HeaderColorBox" Header="Header Color (#RRGGBB)" TextChanged="ColorBox_TextChanged" />
+                    <Button x:Name="HeaderColorBtn" Grid.Column="1" VerticalAlignment="Bottom" Width="36" Height="32" Click="ColorPickerBtn_Click" Tag="Header" />
+                </Grid>
+                <Slider x:Name="HeaderOpacitySlider" Header="Header Opacity" Minimum="0" Maximum="1" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
+            </StackPanel>
+
+            <MenuFlyoutSeparator />
+
+            <!-- Custom Background Image -->
+            <StackPanel Spacing="6">
+                <TextBlock Text="Custom Background Image" FontSize="12" FontWeight="SemiBold" Opacity="0.7" />
+                <Grid ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Button Grid.Column="0" Content="Choose Image..." HorizontalAlignment="Stretch" Click="BrowseBgImage_Click" />
+                    <Button Grid.Column="1" Content="Clear" Click="ClearBgImage_Click" />
+                </Grid>
+                <ComboBox x:Name="ImageStretchCombo" Header="Image Stretch" HorizontalAlignment="Stretch" SelectionChanged="StyleCombo_Changed">
+                    <ComboBoxItem Content="Fill (Crop)" Tag="UniformToFill" />
+                    <ComboBoxItem Content="Fit (Uniform)" Tag="Uniform" />
+                    <ComboBoxItem Content="Stretch" Tag="Fill" />
+                    <ComboBoxItem Content="Center (None)" Tag="None" />
+                </ComboBox>
+                <Slider x:Name="ImageOpacitySlider" Header="Image Opacity" Minimum="0" Maximum="1" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
+            </StackPanel>
+
+            <MenuFlyoutSeparator />
+
+            <!-- Border & Shape -->
+            <StackPanel Spacing="6">
+                <TextBlock Text="Border &amp; Shape" FontSize="12" FontWeight="SemiBold" Opacity="0.7" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="BorderColorBox" Header="Border Color (#AARRGGBB)" TextChanged="ColorBox_TextChanged" />
+                    <Button x:Name="BorderColorBtn" Grid.Column="1" VerticalAlignment="Bottom" Width="36" Height="32" Click="ColorPickerBtn_Click" Tag="Border" />
+                </Grid>
+                <Slider x:Name="BorderThicknessSlider" Header="Border Thickness" Minimum="0" Maximum="6" StepFrequency="0.5" ValueChanged="StyleSlider_Changed" />
+                <Slider x:Name="CornerRadiusSlider" Header="Corner Radius" Minimum="0" Maximum="28" StepFrequency="1" ValueChanged="StyleSlider_Changed" />
+            </StackPanel>
+
+            <MenuFlyoutSeparator />
+
+            <!-- Custom Shadow -->
+            <StackPanel Spacing="6">
+                <TextBlock Text="Shadow" FontSize="12" FontWeight="SemiBold" Opacity="0.7" />
+                <ToggleSwitch x:Name="ShadowToggle" Header="Enable Drop Shadow" Toggled="ShadowToggle_Toggled" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="ShadowColorBox" Header="Shadow Color (#RRGGBB)" TextChanged="ColorBox_TextChanged" />
+                    <Button x:Name="ShadowColorBtn" Grid.Column="1" VerticalAlignment="Bottom" Width="36" Height="32" Click="ColorPickerBtn_Click" Tag="Shadow" />
+                </Grid>
+                <Slider x:Name="ShadowOpacitySlider" Header="Shadow Opacity" Minimum="0" Maximum="1" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
+                <Slider x:Name="ShadowBlurSlider" Header="Shadow Blur Radius" Minimum="0" Maximum="48" StepFrequency="1" ValueChanged="StyleSlider_Changed" />
+                <Slider x:Name="ShadowOffsetYSlider" Header="Shadow Vertical Offset" Minimum="-20" Maximum="24" StepFrequency="1" ValueChanged="StyleSlider_Changed" />
+            </StackPanel>
+
+            <MenuFlyoutSeparator />
+
+            <!-- Layout & Typography -->
+            <StackPanel Spacing="6">
+                <TextBlock Text="Layout &amp; Files" FontSize="12" FontWeight="SemiBold" Opacity="0.7" />
+                <Slider x:Name="IconSizeSlider" Header="Icon Size" Minimum="24" Maximum="96" StepFrequency="2" ValueChanged="StyleSlider_Changed" />
+                <Slider x:Name="FontSizeSlider" Header="Label Font Size" Minimum="9" Maximum="18" StepFrequency="0.5" ValueChanged="StyleSlider_Changed" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="LabelColorBox" Header="Label Color (#RRGGBB)" TextChanged="ColorBox_TextChanged" />
+                    <Button x:Name="LabelColorBtn" Grid.Column="1" VerticalAlignment="Bottom" Width="36" Height="32" Click="ColorPickerBtn_Click" Tag="Label" />
+                </Grid>
+                <ToggleSwitch x:Name="ShowExtToggle" Header="Show File Extensions" Toggled="FileToggle_Changed" />
+                <ToggleSwitch x:Name="ShowHiddenToggle" Header="Show Hidden Files" Toggled="FileToggle_Changed" />
+            </StackPanel>
+
+            <MenuFlyoutSeparator />
+
+            <Button Content="Delete This Panel" HorizontalAlignment="Stretch" Click="DeletePanel_Click" Foreground="#F87171" />
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

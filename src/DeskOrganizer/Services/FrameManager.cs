@@ -15,6 +15,7 @@ public sealed class FrameManager : IDisposable
     private readonly SearchService _searchService = new();
     private readonly DragDropService _dragDropService = new();
     private readonly VirtualDesktopService _virtualDesktopService = new();
+    private readonly PresetService _presetService;
     private readonly List<FrameWindow> _windows = [];
     private bool _isPeeking;
 
@@ -22,6 +23,7 @@ public sealed class FrameManager : IDisposable
     {
         _configService = configService;
         _config = config;
+        _presetService = new PresetService(_config, SaveConfig);
     }
 
     public AppConfig Config => _config;
@@ -147,6 +149,19 @@ public sealed class FrameManager : IDisposable
         return new PointInt32(snappedX, snappedY);
     }
 
+    public void ApplyStyleToAll(PanelStyleConfig sourceStyle)
+    {
+        foreach (var panel in _config.Panels)
+        {
+            panel.Style = sourceStyle.Clone();
+        }
+        foreach (var win in _windows)
+        {
+            win.ApplyStyle();
+        }
+        SaveConfig();
+    }
+
     public void SaveConfig() => _configService.Save(_config);
 
     public void CloseAll()
@@ -172,7 +187,9 @@ public sealed class FrameManager : IDisposable
             _searchService,
             _dragDropService,
             _virtualDesktopService,
+            _presetService,
             SnapPosition,
+            ApplyStyleToAll,
             DeletePanel,
             SaveConfig);
 

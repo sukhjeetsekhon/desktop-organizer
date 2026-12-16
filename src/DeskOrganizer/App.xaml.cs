@@ -14,6 +14,7 @@ public partial class App : Application
     private FrameManager? _frameManager;
     private DesktopHookService? _hookService;
     private TrayIconHost? _trayIconHost;
+    private SettingsWindow? _settingsWindow;
 
     public App()
     {
@@ -48,6 +49,21 @@ public partial class App : Application
         _trayIconHost = new TrayIconHost(
             onNewPanel: () => _frameManager.CreateNewPanel(),
             onTogglePanels: () => _frameManager.ToggleAllPanels(),
+            onSwitchPage: delta => _frameManager.SwitchPage(delta),
+            onOpenSettings: () =>
+            {
+                if (_settingsWindow is null)
+                {
+                    _settingsWindow = new SettingsWindow(
+                        config,
+                        _startupService,
+                        _frameManager,
+                        _configService.ConfigPath,
+                        () => _configService.Save(config));
+                    _settingsWindow.Closed += (_, _) => _settingsWindow = null;
+                }
+                _settingsWindow.Activate();
+            },
             isStartupEnabled: () => _startupService.IsEnabled(),
             onToggleStartup: enabled =>
             {

@@ -9,15 +9,20 @@
     <Grid
         x:Name="RootContainer"
         Background="Transparent"
+        Padding="10"
         PointerEntered="RootContainer_PointerEntered"
         PointerExited="RootContainer_PointerExited"
         KeyDown="RootContainer_KeyDown">
+        <!-- Composition DropShadow Host -->
+        <Border x:Name="ShadowHost" IsHitTestVisible="False" />
+
         <Border
             x:Name="PanelBorder"
             BorderThickness="1"
             CornerRadius="12"
             Background="#CC1E1E24"
-            BorderBrush="#40FFFFFF">
+            BorderBrush="#40FFFFFF"
+            SizeChanged="PanelBorder_SizeChanged">
 
             <Grid>
                 <Grid.RowDefinitions>
@@ -237,7 +242,7 @@
                                         HorizontalAlignment="Center" />
                                     <TextBlock
                                         Text="{Binding DisplayName}"
-                                        Foreground="#F5F5F7"
+                                        Foreground="{Binding LabelBrush}"
                                         FontSize="{Binding FontSize}"
                                         TextAlignment="Center"
                                         TextWrapping="Wrap"
