@@ -19,22 +19,23 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
-        Resources["ApplicationPageBackgroundThemeBrush"] =
-            new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
-        UnhandledException += (_, e) =>
+        AppDomain.CurrentDomain.UnhandledException += (_, e) => LogCrash("AppDomain", e.ExceptionObject?.ToString() ?? "null");
+        UnhandledException += (_, e) => LogCrash("WinUI", $"{e.Message}\n{e.Exception}");
+    }
+
+    private static void LogCrash(string source, string detail)
+    {
+        try
         {
-            try
-            {
-                var logDir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
-                    "DeskOrganizer");
-                Directory.CreateDirectory(logDir);
-                File.AppendAllText(
-                    Path.Combine(logDir, "crash.log"),
-                    $"[{DateTime.Now:O}] {e.Message}\n{e.Exception}\n\n");
-            }
-            catch { }
-        };
+            var logDir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "DeskOrganizer");
+            Directory.CreateDirectory(logDir);
+            File.AppendAllText(
+                Path.Combine(logDir, "crash.log"),
+                $"[{DateTime.Now:O}] [{source}] {detail}\n\n");
+        }
+        catch { }
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
