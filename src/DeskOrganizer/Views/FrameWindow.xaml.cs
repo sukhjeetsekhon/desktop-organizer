@@ -250,6 +250,7 @@ public sealed partial class FrameWindow : Window
         {
             _currentBackdropMode = style.BackdropMode;
             _win32Helper.SetTransparentBehind(false);
+            _win32Helper.SetColorKeyTransparency(false);
             SystemBackdrop = style.BackdropMode switch
             {
                 BackdropMode.Acrylic => new DesktopAcrylicBackdrop(),
@@ -268,6 +269,10 @@ public sealed partial class FrameWindow : Window
         }
 
         RootContainer.Background = new SolidColorBrush(Colors.Transparent);
+        PanelBorder.Background = new SolidColorBrush(ParseColor(style.InfillColor, style.InfillOpacity));
+        HeaderBar.Background = new SolidColorBrush(ParseColor(style.HeaderColor, style.HeaderOpacity));
+        TabStripRow.Background = new SolidColorBrush(ParseColor(style.TabStripColor, style.TabStripOpacity));
+
         TitleText.Foreground = new SolidColorBrush(ParseColor(style.TitleColor, 1.0));
         TitleText.HorizontalAlignment = style.TitleAlignment switch
         {
@@ -281,8 +286,14 @@ public sealed partial class FrameWindow : Window
             TitleAlignment.Right => TextAlignment.Right,
             _ => TextAlignment.Left
         };
-        TabStripRow.Background = new SolidColorBrush(ParseColor(style.TabStripColor, style.TabStripOpacity));
-        PanelBorder.Background = new SolidColorBrush(ParseColor(style.InfillColor, style.InfillOpacity));
+
+        var outlineBrush = new SolidColorBrush(ParseColor(style.TextOutlineColor, 1.0));
+        var outlineVis = style.TextOutlineEnabled ? Visibility.Visible : Visibility.Collapsed;
+        var t = Math.Clamp(style.TextOutlineThickness, 0.5, 4.0);
+        TitleOutlineL.Foreground = outlineBrush; TitleOutlineL.Visibility = outlineVis; TitleOutlineL.Margin = new Thickness(-t, 0, t, 0);
+        TitleOutlineR.Foreground = outlineBrush; TitleOutlineR.Visibility = outlineVis; TitleOutlineR.Margin = new Thickness(t, 0, -t, 0);
+        TitleOutlineT.Foreground = outlineBrush; TitleOutlineT.Visibility = outlineVis; TitleOutlineT.Margin = new Thickness(0, -t, 0, t);
+        TitleOutlineB.Foreground = outlineBrush; TitleOutlineB.Visibility = outlineVis; TitleOutlineB.Margin = new Thickness(0, t, 0, -t);
         HeaderBar.Background = new SolidColorBrush(ParseColor(style.HeaderColor, style.HeaderOpacity));
         PanelBorder.BorderBrush = new SolidColorBrush(ParseColor(style.BorderColor, 1.0));
         PanelBorder.BorderThickness = new Thickness(style.BorderThickness);
@@ -298,6 +309,8 @@ public sealed partial class FrameWindow : Window
             vm.IconSize = safeIconSize;
             vm.FontSize = safeFontSize;
             vm.LabelBrush = labelBrush;
+            vm.OutlineBrush = outlineBrush;
+            vm.OutlineVisibility = outlineVis;
         }
 
         if (style.IconArrangement != IconArrangementMode.TopLeft && _items.Count > 0)
@@ -978,7 +991,9 @@ public sealed partial class FrameWindow : Window
     {
         IconSize = _config.Style.IconSize,
         FontSize = _config.Style.FontSize,
-        LabelBrush = new SolidColorBrush(ParseColor(_config.Style.LabelColor, 1.0))
+        LabelBrush = new SolidColorBrush(ParseColor(_config.Style.LabelColor, 1.0)),
+        OutlineBrush = new SolidColorBrush(ParseColor(_config.Style.TextOutlineColor, 1.0)),
+        OutlineVisibility = _config.Style.TextOutlineEnabled ? Visibility.Visible : Visibility.Collapsed
     };
 
     private async Task LoadIconsAsync(List<FrameItemViewModel> vms, CancellationToken ct)

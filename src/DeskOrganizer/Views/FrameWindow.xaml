@@ -60,15 +60,48 @@
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
 
-                    <TextBlock
-                        x:Name="TitleText"
-                        Grid.Column="0"
-                        Text="Panel"
-                        Foreground="#F5F5F7"
-                        FontWeight="SemiBold"
-                        FontSize="13"
-                        VerticalAlignment="Center"
-                        TextTrimming="CharacterEllipsis" />
+                    <Grid Grid.Column="0" VerticalAlignment="Center">
+                        <TextBlock
+                            x:Name="TitleOutlineL"
+                            Text="{Binding Text, ElementName=TitleText}"
+                            FontWeight="SemiBold" FontSize="13"
+                            HorizontalAlignment="{Binding HorizontalAlignment, ElementName=TitleText}"
+                            TextAlignment="{Binding TextAlignment, ElementName=TitleText}"
+                            TextTrimming="CharacterEllipsis"
+                            Visibility="Collapsed" />
+                        <TextBlock
+                            x:Name="TitleOutlineR"
+                            Text="{Binding Text, ElementName=TitleText}"
+                            FontWeight="SemiBold" FontSize="13"
+                            HorizontalAlignment="{Binding HorizontalAlignment, ElementName=TitleText}"
+                            TextAlignment="{Binding TextAlignment, ElementName=TitleText}"
+                            TextTrimming="CharacterEllipsis"
+                            Visibility="Collapsed" />
+                        <TextBlock
+                            x:Name="TitleOutlineT"
+                            Text="{Binding Text, ElementName=TitleText}"
+                            FontWeight="SemiBold" FontSize="13"
+                            HorizontalAlignment="{Binding HorizontalAlignment, ElementName=TitleText}"
+                            TextAlignment="{Binding TextAlignment, ElementName=TitleText}"
+                            TextTrimming="CharacterEllipsis"
+                            Visibility="Collapsed" />
+                        <TextBlock
+                            x:Name="TitleOutlineB"
+                            Text="{Binding Text, ElementName=TitleText}"
+                            FontWeight="SemiBold" FontSize="13"
+                            HorizontalAlignment="{Binding HorizontalAlignment, ElementName=TitleText}"
+                            TextAlignment="{Binding TextAlignment, ElementName=TitleText}"
+                            TextTrimming="CharacterEllipsis"
+                            Visibility="Collapsed" />
+                        <TextBlock
+                            x:Name="TitleText"
+                            Text="Panel"
+                            Foreground="#F5F5F7"
+                            FontWeight="SemiBold"
+                            FontSize="13"
+                            VerticalAlignment="Center"
+                            TextTrimming="CharacterEllipsis" />
+                    </Grid>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="2" VerticalAlignment="Center">
                         <Button
@@ -297,14 +330,56 @@
                                         Height="{Binding IconSize}"
                                         Stretch="Uniform"
                                         HorizontalAlignment="Center" />
-                                    <TextBlock
-                                        Text="{Binding DisplayName}"
-                                        Foreground="{Binding LabelBrush}"
-                                        FontSize="{Binding FontSize}"
-                                        TextAlignment="Center"
-                                        TextWrapping="Wrap"
-                                        MaxLines="2"
-                                        TextTrimming="CharacterEllipsis" />
+                                    <Grid HorizontalAlignment="Stretch">
+                                        <TextBlock
+                                            Text="{Binding DisplayName}"
+                                            Foreground="{Binding OutlineBrush}"
+                                            Visibility="{Binding OutlineVisibility}"
+                                            FontSize="{Binding FontSize}"
+                                            TextAlignment="Center"
+                                            TextWrapping="Wrap"
+                                            MaxLines="2"
+                                            Margin="-1,0,1,0"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            Text="{Binding DisplayName}"
+                                            Foreground="{Binding OutlineBrush}"
+                                            Visibility="{Binding OutlineVisibility}"
+                                            FontSize="{Binding FontSize}"
+                                            TextAlignment="Center"
+                                            TextWrapping="Wrap"
+                                            MaxLines="2"
+                                            Margin="1,0,-1,0"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            Text="{Binding DisplayName}"
+                                            Foreground="{Binding OutlineBrush}"
+                                            Visibility="{Binding OutlineVisibility}"
+                                            FontSize="{Binding FontSize}"
+                                            TextAlignment="Center"
+                                            TextWrapping="Wrap"
+                                            MaxLines="2"
+                                            Margin="0,-1,0,1"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            Text="{Binding DisplayName}"
+                                            Foreground="{Binding OutlineBrush}"
+                                            Visibility="{Binding OutlineVisibility}"
+                                            FontSize="{Binding FontSize}"
+                                            TextAlignment="Center"
+                                            TextWrapping="Wrap"
+                                            MaxLines="2"
+                                            Margin="0,1,0,-1"
+                                            TextTrimming="CharacterEllipsis" />
+                                        <TextBlock
+                                            Text="{Binding DisplayName}"
+                                            Foreground="{Binding LabelBrush}"
+                                            FontSize="{Binding FontSize}"
+                                            TextAlignment="Center"
+                                            TextWrapping="Wrap"
+                                            MaxLines="2"
+                                            TextTrimming="CharacterEllipsis" />
+                                    </Grid>
                                     <TextBlock
                                         Text="{Binding RelativePathSubtitle}"
                                         Foreground="#94A3B8"

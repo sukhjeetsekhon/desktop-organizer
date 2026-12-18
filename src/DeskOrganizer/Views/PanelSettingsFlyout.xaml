@@ -287,6 +287,23 @@
                     <TextBox x:Name="LabelColorBox" Header="Label Color (#RRGGBB)" TextChanged="ColorBox_TextChanged" />
                     <Button x:Name="LabelColorBtn" Grid.Column="1" VerticalAlignment="Bottom" Width="36" Height="32" Click="ColorPickerBtn_Click" Tag="Label" />
                 </Grid>
+                <ToggleSwitch x:Name="TextOutlineToggle" Header="Text / Label Outline" Toggled="TextOutlineToggle_Toggled" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="TextOutlineColorBox" Header="Outline Color (#RRGGBB)" TextChanged="ColorBox_TextChanged" />
+                    <Button x:Name="TextOutlineColorBtn" Grid.Column="1" VerticalAlignment="Bottom" Width="36" Height="32" Click="ColorPickerBtn_Click" Tag="TextOutline" />
+                </Grid>
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="120" />
+                    </Grid.ColumnDefinitions>
+                    <Slider x:Name="TextOutlineThicknessSlider" Grid.Column="0" Header="Outline Thickness" StepFrequency="0.5" ValueChanged="StyleSlider_Changed" />
+                    <NumberBox x:Name="TextOutlineThicknessBox" Grid.Column="1" VerticalAlignment="Bottom" SpinButtonPlacementMode="Inline" ValueChanged="StyleNumberBox_Changed" />
+                </Grid>
                 <ToggleSwitch x:Name="ShowExtToggle" Header="Show File Extensions" Toggled="FileToggle_Changed" />
                 <ToggleSwitch x:Name="ShowHiddenToggle" Header="Show Hidden Files" Toggled="FileToggle_Changed" />
             </StackPanel>

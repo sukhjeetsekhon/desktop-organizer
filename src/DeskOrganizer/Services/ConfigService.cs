@@ -51,7 +51,12 @@ public sealed class ConfigService
         {
             var json = File.ReadAllText(_configPath);
             var config = JsonSerializer.Deserialize<AppConfig>(json, JsonOptions);
-            return config ?? CreateDefaultConfig();
+            if (config is null) return CreateDefaultConfig();
+            if (!config.Presets.Any(p => string.Equals(p.Name, "Transparent", StringComparison.OrdinalIgnoreCase)))
+            {
+                config.Presets.Add(CreateTransparentPreset());
+            }
+            return config;
         }
         catch
         {
@@ -96,6 +101,23 @@ public sealed class ConfigService
         var json = File.ReadAllText(filePath);
         return JsonSerializer.Deserialize<PanelStyleConfig>(json, JsonOptions);
     }
+
+    private static StylePreset CreateTransparentPreset() => new()
+    {
+        Name = "Transparent",
+        Style = new PanelStyleConfig
+        {
+            BackdropMode = BackdropMode.Transparent,
+            InfillOpacity = 0.0,
+            HeaderOpacity = 0.0,
+            TabStripOpacity = 0.0,
+            BorderThickness = 0.0,
+            ShadowEnabled = false,
+            TextOutlineEnabled = true,
+            TextOutlineColor = "#000000",
+            TextOutlineThickness = 1.0
+        }
+    };
 
     public static AppConfig CreateDefaultConfig()
     {
@@ -152,6 +174,22 @@ public sealed class ConfigService
                         BorderColor = "#6038BDF8",
                         ShadowColor = "#38BDF8",
                         ShadowOpacity = 0.35
+                    }
+                },
+                new StylePreset
+                {
+                    Name = "Transparent",
+                    Style = new PanelStyleConfig
+                    {
+                        BackdropMode = BackdropMode.Transparent,
+                        InfillOpacity = 0.0,
+                        HeaderOpacity = 0.0,
+                        TabStripOpacity = 0.0,
+                        BorderThickness = 0.0,
+                        ShadowEnabled = false,
+                        TextOutlineEnabled = true,
+                        TextOutlineColor = "#000000",
+                        TextOutlineThickness = 1.0
                     }
                 }
             ]

@@ -76,6 +76,9 @@ public sealed class PanelStyleConfig
     public string LabelColor { get; set; } = "#F5F5F7";
     public string FontFamily { get; set; } = "Segoe UI Variable";
     public double FontSize { get; set; } = 12.0;
+    public bool TextOutlineEnabled { get; set; } = false;
+    public string TextOutlineColor { get; set; } = "#000000";
+    public double TextOutlineThickness { get; set; } = 1.0;
     public bool ShowFileExtensions { get; set; } = false;
     public bool ShowHiddenFiles { get; set; } = false;
 

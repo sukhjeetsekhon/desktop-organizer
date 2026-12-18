@@ -67,6 +67,7 @@ public sealed partial class PanelSettingsFlyout : UserControl
         SetRange(ShadowOffsetYSlider, ShadowOffsetYBox, -20, 24);
         SetRange(IconSizeSlider, IconSizeBox, 24, 96);
         SetRange(FontSizeSlider, FontSizeBox, 9, 18);
+        SetRange(TextOutlineThicknessSlider, TextOutlineThicknessBox, 0.5, 4);
     }
 
     private static void SetRange(Slider slider, NumberBox box, double min, double max)
@@ -145,6 +146,9 @@ public sealed partial class PanelSettingsFlyout : UserControl
         SetPair(IconSizeSlider, IconSizeBox, Math.Clamp(s.IconSize, 24, 96));
         SetPair(FontSizeSlider, FontSizeBox, Math.Clamp(s.FontSize, 9, 18));
         LabelColorBox.Text = s.LabelColor;
+        TextOutlineToggle.IsOn = s.TextOutlineEnabled;
+        TextOutlineColorBox.Text = s.TextOutlineColor;
+        SetPair(TextOutlineThicknessSlider, TextOutlineThicknessBox, s.TextOutlineThickness);
         ShowExtToggle.IsOn = s.ShowFileExtensions;
         ShowHiddenToggle.IsOn = s.ShowHiddenFiles;
 
@@ -171,6 +175,7 @@ public sealed partial class PanelSettingsFlyout : UserControl
         BorderColorBtn.Background = new SolidColorBrush(ParseColorSafe(s.BorderColor));
         ShadowColorBtn.Background = new SolidColorBrush(ParseColorSafe(s.ShadowColor));
         LabelColorBtn.Background = new SolidColorBrush(ParseColorSafe(s.LabelColor));
+        TextOutlineColorBtn.Background = new SolidColorBrush(ParseColorSafe(s.TextOutlineColor));
     }
 
     private void TitleBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -236,6 +241,7 @@ public sealed partial class PanelSettingsFlyout : UserControl
         s.BorderColor = BorderColorBox.Text;
         s.ShadowColor = ShadowColorBox.Text;
         s.LabelColor = LabelColorBox.Text;
+        s.TextOutlineColor = TextOutlineColorBox.Text;
         UpdateColorSwatches();
         _onAppearanceChanged();
     }
@@ -255,6 +261,7 @@ public sealed partial class PanelSettingsFlyout : UserControl
             "Border" => _config.Style.BorderColor,
             "Shadow" => _config.Style.ShadowColor,
             "Label" => _config.Style.LabelColor,
+            "TextOutline" => _config.Style.TextOutlineColor,
             _ => "#FFFFFF"
         };
 
@@ -282,6 +289,7 @@ public sealed partial class PanelSettingsFlyout : UserControl
                 case "Border": BorderColorBox.Text = hex; break;
                 case "Shadow": ShadowColorBox.Text = hex; break;
                 case "Label": LabelColorBox.Text = hex; break;
+                case "TextOutline": TextOutlineColorBox.Text = hex; break;
             }
         };
 
@@ -309,6 +317,7 @@ public sealed partial class PanelSettingsFlyout : UserControl
         ShadowOffsetYBox.Value = Math.Round(ShadowOffsetYSlider.Value, 2);
         IconSizeBox.Value = Math.Round(IconSizeSlider.Value, 2);
         FontSizeBox.Value = Math.Round(FontSizeSlider.Value, 2);
+        TextOutlineThicknessBox.Value = Math.Round(TextOutlineThicknessSlider.Value, 2);
         _isLoading = false;
         CommitNumericStyle();
     }
@@ -332,6 +341,7 @@ public sealed partial class PanelSettingsFlyout : UserControl
         ShadowOffsetYSlider.Value = Math.Clamp(ShadowOffsetYBox.Value, -20, 24);
         IconSizeSlider.Value = Math.Clamp(IconSizeBox.Value, 24, 96);
         FontSizeSlider.Value = Math.Clamp(FontSizeBox.Value, 9, 18);
+        TextOutlineThicknessSlider.Value = Math.Clamp(TextOutlineThicknessBox.Value, 0.5, 4);
         _isLoading = false;
         CommitNumericStyle();
     }
@@ -350,6 +360,14 @@ public sealed partial class PanelSettingsFlyout : UserControl
         s.ShadowOffsetY = ShadowOffsetYSlider.Value;
         s.IconSize = Math.Max(16.0, IconSizeSlider.Value);
         s.FontSize = Math.Max(6.0, FontSizeSlider.Value);
+        s.TextOutlineThickness = Math.Clamp(TextOutlineThicknessSlider.Value, 0.5, 4);
+        _onAppearanceChanged();
+    }
+
+    private void TextOutlineToggle_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (_isLoading) return;
+        _config.Style.TextOutlineEnabled = TextOutlineToggle.IsOn;
         _onAppearanceChanged();
     }
 
