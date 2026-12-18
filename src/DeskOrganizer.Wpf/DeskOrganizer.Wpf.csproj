@@ -1,0 +1,36 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net9.0-windows</TargetFramework>
+    <RootNamespace>DeskOrganizer</RootNamespace>
+    <AssemblyName>DeskOrganizer</AssemblyName>
+    <UseWPF>true</UseWPF>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableProjectDataOnBuild>false</EnableProjectDataOnBuild>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <ApplicationIcon>app.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Content Include="app.ico">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
+  </ItemGroup>
+
+  <!-- Reuse core models & UI-framework-independent services directly -->
+  <ItemGroup>
+    <Compile Include="..\DeskOrganizer\Models\AppConfig.cs" Link="Models\AppConfig.cs" />
+    <Compile Include="..\DeskOrganizer\Models\FrameItem.cs" Link="Models\FrameItem.cs" />
+    <Compile Include="..\DeskOrganizer\Models\PanelConfig.cs" Link="Models\PanelConfig.cs" />
+    <Compile Include="..\DeskOrganizer\Models\PanelStyleConfig.cs" Link="Models\PanelStyleConfig.cs" />
+    <Compile Include="..\DeskOrganizer\Models\StylePreset.cs" Link="Models\StylePreset.cs" />
+    <Compile Include="..\DeskOrganizer\Models\TabConfig.cs" Link="Models\TabConfig.cs" />
+    <Compile Include="..\DeskOrganizer\Services\ConfigService.cs" Link="Services\ConfigService.cs" />
+    <Compile Include="..\DeskOrganizer\Services\StartupService.cs" Link="Services\StartupService.cs" />
+    <Compile Include="..\DeskOrganizer\Services\PresetService.cs" Link="Services\PresetService.cs" />
+    <Compile Include="..\DeskOrganizer\Services\FolderWatcherService.cs" Link="Services\FolderWatcherService.cs" />
+    <Compile Include="..\DeskOrganizer\Services\DesktopHookService.cs" Link="Services\DesktopHookService.cs" />
+    <Compile Include="..\DeskOrganizer\Services\VirtualDesktopService.cs" Link="Services\VirtualDesktopService.cs" />
+  </ItemGroup>
+</Project>

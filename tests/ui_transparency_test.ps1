@@ -10,7 +10,7 @@ Add-Type -AssemblyName System.Drawing
 
 $cfgPath = "$env:APPDATA\DeskOrganizer\config.json"
 $backupPath = "$cfgPath.trans_test_bak"
-$exe = Join-Path $PSScriptRoot "..\src\DeskOrganizer\bin\x64\Debug\net9.0-windows10.0.22621.0\win-x64\DeskOrganizer.exe"
+$exe = Join-Path $PSScriptRoot "..\src\DeskOrganizer.Wpf\bin\Debug\net9.0-windows\DeskOrganizer.exe"
 
 if (-not (Test-Path $exe)) { throw "Build DeskOrganizer first: $exe" }
 
@@ -23,6 +23,7 @@ if (Test-Path $cfgPath) {
 
 $tempEmptyDir = Join-Path $env:TEMP ("DeskOrgEmpty_" + [Guid]::NewGuid().ToString("N"))
 New-Item -ItemType Directory -Force -Path $tempEmptyDir | Out-Null
+Set-Content -Path (Join-Path $tempEmptyDir "SampleNote.txt") -Value "hello"
 
 $testConfig = @{
     runOnStartup = $false
@@ -75,6 +76,9 @@ $testConfig = @{
                 borderThickness = 2.0
                 cornerRadius = 12.0
                 shadowEnabled = $false
+                textOutlineEnabled = $true
+                textOutlineColor = "#000000"
+                textOutlineThickness = 1.0
                 iconSize = 48.0
                 labelColor = "#FFFFFF"
                 fontSize = 12.0

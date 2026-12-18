@@ -15,10 +15,9 @@ A lightweight, highly customizable Windows desktop organizer inspired by **DeskF
   - **Presets, JSON Export/Import & Reset:** Save/apply style presets, export/import styles or full backups as JSON, and reset panel styles or global settings to defaults.
 - **Fences 7 Behaviors:** Desktop-pinned (`HWND_BOTTOM`, hidden from Taskbar/`Alt+Tab`, `Win+D` resilient), animated collapse/expand chevron, Roll Up on Hover, Magnetic Edge Snapping, Desktop Pages, Virtual Desktops, double-click desktop to hide/show, and **Run on Windows Startup**.
 
-## Build & Run
+## Build & Run (WPF — True Transparent Background + 100% Opaque Icons)
 ```powershell
-dotnet restore src\DeskOrganizer\DeskOrganizer.csproj
-dotnet run --project src\DeskOrganizer\DeskOrganizer.csproj --no-restore -p:Platform=x64
+dotnet run --project src\DeskOrganizer.Wpf\DeskOrganizer.Wpf.csproj
 ```
 
 ## Run Automated Tests
