@@ -963,8 +963,53 @@ public partial class FrameWindow : Window
         else if (e.ChangedButton == MouseButton.XButton2) { GoForward(); e.Handled = true; }
     }
 
+    private void PasteFromClipboard()
+    {
+        var tab = ActiveTab;
+        if (tab is null || !System.Windows.Clipboard.ContainsFileDropList()) return;
+
+        var files = System.Windows.Clipboard.GetFileDropList().Cast<string>().Where(p => !string.IsNullOrWhiteSpace(p)).ToList();
+        if (files.Count == 0) return;
+
+        var nav = GetNav(tab);
+        if (WpfShellService.DropPathsIntoTab(tab, nav.CurrentPath, files, copy: true, createShortcut: false))
+        {
+            RefreshView();
+            _save();
+        }
+    }
+
+    private void ItemsArea_RightClick(object s, MouseButtonEventArgs e)
+    {
+        var menu = new WpfContextMenu();
+        var paste = new WpfMenuItem
+        {
+            Header = "Paste (Ctrl+V)",
+            IsEnabled = System.Windows.Clipboard.ContainsFileDropList()
+        };
+        paste.Click += (_, _) => PasteFromClipboard();
+        menu.Items.Add(paste);
+        if (s is FrameworkElement fe) { fe.ContextMenu = menu; menu.IsOpen = true; }
+    }
+
     private void Window_PreviewKeyDown(object s, System.Windows.Input.KeyEventArgs e)
     {
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control) && !SearchBox.IsFocused)
+        {
+            if (e.Key == Key.V)
+            {
+                PasteFromClipboard();
+                e.Handled = true;
+                return;
+            }
+            if (e.Key == Key.C && !string.IsNullOrWhiteSpace(_selectedPath))
+            {
+                var list = new System.Collections.Specialized.StringCollection { _selectedPath };
+                System.Windows.Clipboard.SetFileDropList(list);
+                e.Handled = true;
+                return;
+            }
+        }
         if (Keyboard.Modifiers.HasFlag(ModifierKeys.Alt) && e.SystemKey == Key.Left) { GoBack(); e.Handled = true; }
         else if (Keyboard.Modifiers.HasFlag(ModifierKeys.Alt) && e.SystemKey == Key.Right) { GoForward(); e.Handled = true; }
     }

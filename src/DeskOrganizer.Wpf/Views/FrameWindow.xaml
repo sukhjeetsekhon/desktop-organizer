@@ -151,12 +151,12 @@
                     </Grid.RowDefinitions>
 
                     <ScrollViewer x:Name="ItemsScroll" Grid.Row="0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
-                                  AllowDrop="True" DragOver="ItemsArea_DragOver" Drop="ItemsArea_Drop">
+                                  AllowDrop="True" DragOver="ItemsArea_DragOver" Drop="ItemsArea_Drop" MouseRightButtonUp="ItemsArea_RightClick">
                         <WrapPanel x:Name="ItemsWrap" Orientation="Horizontal" />
                     </ScrollViewer>
 
                     <ScrollViewer x:Name="FreeformScroll" Grid.Row="0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
-                                  Visibility="Collapsed" AllowDrop="True" DragOver="ItemsArea_DragOver" Drop="ItemsArea_Drop">
+                                  Visibility="Collapsed" AllowDrop="True" DragOver="ItemsArea_DragOver" Drop="ItemsArea_Drop" MouseRightButtonUp="ItemsArea_RightClick">
                         <Canvas x:Name="FreeformCanvas" Background="Transparent" MinWidth="360" MinHeight="260" />
                     </ScrollViewer>
 
