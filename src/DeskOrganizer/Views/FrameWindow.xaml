@@ -400,5 +400,15 @@
                 </Grid>
             </Grid>
         </Border>
+
+        <!-- Native-cursor XAML edge & corner resize grips (WinUI 3 child HWND eats WM_NCHITTEST) -->
+        <Border x:Name="ResizeTop" Height="7" VerticalAlignment="Top" HorizontalAlignment="Stretch" Margin="10,-10,10,0" Background="Transparent" Tag="T" PointerEntered="ResizeGrip_PointerEntered" PointerPressed="ResizeGrip_PointerPressed" PointerMoved="ResizeGrip_PointerMoved" PointerReleased="ResizeGrip_PointerReleased" />
+        <Border x:Name="ResizeBottom" Height="7" VerticalAlignment="Bottom" HorizontalAlignment="Stretch" Margin="10,0,10,-10" Background="Transparent" Tag="B" PointerEntered="ResizeGrip_PointerEntered" PointerPressed="ResizeGrip_PointerPressed" PointerMoved="ResizeGrip_PointerMoved" PointerReleased="ResizeGrip_PointerReleased" />
+        <Border x:Name="ResizeLeft" Width="7" HorizontalAlignment="Left" VerticalAlignment="Stretch" Margin="-10,10,0,10" Background="Transparent" Tag="L" PointerEntered="ResizeGrip_PointerEntered" PointerPressed="ResizeGrip_PointerPressed" PointerMoved="ResizeGrip_PointerMoved" PointerReleased="ResizeGrip_PointerReleased" />
+        <Border x:Name="ResizeRight" Width="7" HorizontalAlignment="Right" VerticalAlignment="Stretch" Margin="0,10,-10,10" Background="Transparent" Tag="R" PointerEntered="ResizeGrip_PointerEntered" PointerPressed="ResizeGrip_PointerPressed" PointerMoved="ResizeGrip_PointerMoved" PointerReleased="ResizeGrip_PointerReleased" />
+        <Border x:Name="ResizeTopLeft" Width="12" Height="12" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="-10,-10,0,0" Background="Transparent" Tag="TL" PointerEntered="ResizeGrip_PointerEntered" PointerPressed="ResizeGrip_PointerPressed" PointerMoved="ResizeGrip_PointerMoved" PointerReleased="ResizeGrip_PointerReleased" />
+        <Border x:Name="ResizeTopRight" Width="12" Height="12" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,-10,-10,0" Background="Transparent" Tag="TR" PointerEntered="ResizeGrip_PointerEntered" PointerPressed="ResizeGrip_PointerPressed" PointerMoved="ResizeGrip_PointerMoved" PointerReleased="ResizeGrip_PointerReleased" />
+        <Border x:Name="ResizeBottomLeft" Width="12" Height="12" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="-10,0,0,-10" Background="Transparent" Tag="BL" PointerEntered="ResizeGrip_PointerEntered" PointerPressed="ResizeGrip_PointerPressed" PointerMoved="ResizeGrip_PointerMoved" PointerReleased="ResizeGrip_PointerReleased" />
+        <Border x:Name="ResizeBottomRight" Width="12" Height="12" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-10,-10" Background="Transparent" Tag="BR" PointerEntered="ResizeGrip_PointerEntered" PointerPressed="ResizeGrip_PointerPressed" PointerMoved="ResizeGrip_PointerMoved" PointerReleased="ResizeGrip_PointerReleased" />
     </Grid>
 </Window>

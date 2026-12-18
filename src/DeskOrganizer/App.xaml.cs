@@ -19,6 +19,8 @@ public partial class App : Application
     public App()
     {
         InitializeComponent();
+        Resources["ApplicationPageBackgroundThemeBrush"] =
+            new Microsoft.UI.Xaml.Media.SolidColorBrush(Microsoft.UI.Colors.Transparent);
         UnhandledException += (_, e) =>
         {
             try

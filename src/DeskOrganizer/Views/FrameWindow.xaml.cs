@@ -85,6 +85,11 @@ public sealed partial class FrameWindow : Window
     private bool _isOrbiting3D;
     private Windows.Foundation.Point _orbitStartPt;
 
+    private bool _isResizingEdge;
+    private string _resizeEdgeTag = string.Empty;
+    private POINT _resizeStartCursor;
+    private RectInt32 _resizeStartBounds;
+
     public FrameWindow(
         PanelConfig config,
         ShellService shellService,
@@ -245,14 +250,21 @@ public sealed partial class FrameWindow : Window
         {
             _currentBackdropMode = style.BackdropMode;
             _win32Helper.SetColorKeyTransparency(false);
-            _win32Helper.SetTransparentBehind(style.BackdropMode == BackdropMode.Transparent);
-            SystemBackdrop = style.BackdropMode switch
+            if (style.BackdropMode == BackdropMode.Transparent)
             {
-                BackdropMode.Acrylic => new DesktopAcrylicBackdrop(),
-                BackdropMode.Mica => new MicaBackdrop(),
-                BackdropMode.Transparent => new TrueTransparentBackdrop(),
-                _ => null
-            };
+                SystemBackdrop = new TrueTransparentBackdrop();
+                _win32Helper.SetTransparentBehind(true);
+            }
+            else
+            {
+                _win32Helper.SetTransparentBehind(false);
+                SystemBackdrop = style.BackdropMode switch
+                {
+                    BackdropMode.Acrylic => new DesktopAcrylicBackdrop(),
+                    BackdropMode.Mica => new MicaBackdrop(),
+                    _ => null
+                };
+            }
         }
 
         RootContainer.Background = new SolidColorBrush(Colors.Transparent);
@@ -286,6 +298,11 @@ public sealed partial class FrameWindow : Window
             vm.IconSize = safeIconSize;
             vm.FontSize = safeFontSize;
             vm.LabelBrush = labelBrush;
+        }
+
+        if (style.IconArrangement != IconArrangementMode.TopLeft && _items.Count > 0)
+        {
+            RenderFreeformCanvas();
         }
 
         if (!string.IsNullOrWhiteSpace(style.BackgroundImagePath) && File.Exists(style.BackgroundImagePath))
@@ -745,7 +762,7 @@ public sealed partial class FrameWindow : Window
 
             var tile = new StackPanel
             {
-                Width = 86,
+                Width = Math.Max(86, safeIcon + 28),
                 Padding = new Thickness(6),
                 Spacing = 3,
                 CornerRadius = new CornerRadius(6),
@@ -1484,6 +1501,90 @@ public sealed partial class FrameWindow : Window
         HeaderBar.ReleasePointerCapture(e.Pointer);
     }
 
+    private void ResizeGrip_PointerEntered(object sender, PointerRoutedEventArgs e)
+    {
+        if (_config.IsLocked || sender is not Border grip || grip.Tag is not string tag) return;
+        SetResizeCursor(tag);
+    }
+
+    private void ResizeGrip_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (_config.IsLocked || sender is not Border grip || grip.Tag is not string tag) return;
+        if (!e.GetCurrentPoint(grip).Properties.IsLeftButtonPressed) return;
+
+        _isResizingEdge = true;
+        _resizeEdgeTag = tag;
+        GetCursorPos(out _resizeStartCursor);
+        _resizeStartBounds = new RectInt32(
+            AppWindow.Position.X,
+            AppWindow.Position.Y,
+            AppWindow.Size.Width,
+            AppWindow.Size.Height);
+        grip.CapturePointer(e.Pointer);
+        SetResizeCursor(tag);
+        e.Handled = true;
+    }
+
+    private void ResizeGrip_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (sender is Border hoverGrip && hoverGrip.Tag is string hoverTag && !_config.IsLocked)
+        {
+            SetResizeCursor(hoverTag);
+        }
+
+        if (!_isResizingEdge) return;
+        GetCursorPos(out var cur);
+        var dx = cur.X - _resizeStartCursor.X;
+        var dy = cur.Y - _resizeStartCursor.Y;
+
+        var x = _resizeStartBounds.X;
+        var y = _resizeStartBounds.Y;
+        var w = _resizeStartBounds.Width;
+        var h = _resizeStartBounds.Height;
+        const int minW = 200;
+        const int minH = 120;
+
+        if (_resizeEdgeTag.Contains('R')) w = Math.Max(minW, _resizeStartBounds.Width + dx);
+        if (_resizeEdgeTag.Contains('B')) h = Math.Max(minH, _resizeStartBounds.Height + dy);
+        if (_resizeEdgeTag.Contains('L'))
+        {
+            var newW = Math.Max(minW, _resizeStartBounds.Width - dx);
+            x = _resizeStartBounds.X + (_resizeStartBounds.Width - newW);
+            w = newW;
+        }
+        if (_resizeEdgeTag.Contains('T'))
+        {
+            var newH = Math.Max(minH, _resizeStartBounds.Height - dy);
+            y = _resizeStartBounds.Y + (_resizeStartBounds.Height - newH);
+            h = newH;
+        }
+
+        AppWindow.MoveAndResize(new RectInt32(x, y, w, h));
+        e.Handled = true;
+    }
+
+    private void ResizeGrip_PointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_isResizingEdge) return;
+        _isResizingEdge = false;
+        if (sender is Border grip) grip.ReleasePointerCapture(e.Pointer);
+        e.Handled = true;
+    }
+
+    private static void SetResizeCursor(string tag)
+    {
+        var idc = tag switch
+        {
+            "L" or "R" => 32644,         // IDC_SIZEWE
+            "T" or "B" => 32645,         // IDC_SIZENS
+            "TL" or "BR" => 32642,       // IDC_SIZENWSE
+            "TR" or "BL" => 32643,       // IDC_SIZENESW
+            _ => 32512                   // IDC_ARROW
+        };
+        var hCursor = LoadCursor(IntPtr.Zero, new IntPtr(idc));
+        if (hCursor != IntPtr.Zero) SetCursor(hCursor);
+    }
+
     private void RollUpButton_Click(object sender, RoutedEventArgs e)
     {
         _config.IsRolledUp = !_config.IsRolledUp;
@@ -1836,4 +1937,10 @@ public sealed partial class FrameWindow : Window
 
     [DllImport("user32.dll")]
     private static extern uint GetDpiForWindow(IntPtr hwnd);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr LoadCursor(IntPtr hInstance, IntPtr lpCursorName);
+
+    [DllImport("user32.dll")]
+    private static extern IntPtr SetCursor(IntPtr hCursor);
 }
