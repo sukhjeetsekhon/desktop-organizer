@@ -9,7 +9,7 @@
         WindowStartupLocation="Manual"
         ResizeMode="CanResize">
 
-    <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+    <ScrollViewer VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Hidden" Padding="14">
         <StackPanel x:Name="RootPanel" Margin="0,0,6,8" />
     </ScrollViewer>
 </Window>

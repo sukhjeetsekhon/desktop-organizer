@@ -150,12 +150,12 @@
                         <RowDefinition Height="Auto" />
                     </Grid.RowDefinitions>
 
-                    <ScrollViewer x:Name="ItemsScroll" Grid.Row="0" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                    <ScrollViewer x:Name="ItemsScroll" Grid.Row="0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
                                   AllowDrop="True" DragOver="ItemsArea_DragOver" Drop="ItemsArea_Drop">
                         <WrapPanel x:Name="ItemsWrap" Orientation="Horizontal" />
                     </ScrollViewer>
 
-                    <ScrollViewer x:Name="FreeformScroll" Grid.Row="0" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto"
+                    <ScrollViewer x:Name="FreeformScroll" Grid.Row="0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"
                                   Visibility="Collapsed" AllowDrop="True" DragOver="ItemsArea_DragOver" Drop="ItemsArea_Drop">
                         <Canvas x:Name="FreeformCanvas" Background="Transparent" MinWidth="360" MinHeight="260" />
                     </ScrollViewer>
@@ -178,7 +178,7 @@
                                     <TextBlock Text="&#xE711;" FontFamily="Segoe MDL2 Assets" FontSize="10" Foreground="#CBD5E1" />
                                 </Button>
                             </Grid>
-                            <ScrollViewer x:Name="PreviewTextScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto" Visibility="Collapsed">
+                            <ScrollViewer x:Name="PreviewTextScroll" Grid.Row="1" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Hidden" Visibility="Collapsed">
                                 <TextBlock x:Name="PreviewText" Foreground="#E2E8F0" FontFamily="Consolas" FontSize="11" />
                             </ScrollViewer>
                             <Image x:Name="PreviewImage" Grid.Row="1" Stretch="Uniform" Visibility="Collapsed"
