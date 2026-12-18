@@ -106,6 +106,18 @@ public sealed partial class PanelSettingsFlyout : UserControl
         HeaderColorBox.Text = s.HeaderColor;
         SetPair(HeaderOpacitySlider, HeaderOpacityBox, s.HeaderOpacity);
         TitleColorBox.Text = s.TitleColor;
+        TitleAlignmentCombo.SelectedIndex = s.TitleAlignment switch
+        {
+            TitleAlignment.Center => 1,
+            TitleAlignment.Right => 2,
+            _ => 0
+        };
+        IconArrangementCombo.SelectedIndex = s.IconArrangement switch
+        {
+            IconArrangementMode.SnapToGrid => 1,
+            IconArrangementMode.Freeform => 2,
+            _ => 0
+        };
         TabStripColorBox.Text = s.TabStripColor;
         SetPair(TabStripOpacitySlider, TabStripOpacityBox, s.TabStripOpacity);
         ActiveTabColorBox.Text = s.ActiveTabColor;
@@ -194,7 +206,21 @@ public sealed partial class PanelSettingsFlyout : UserControl
         {
             s.ImageStretch = Enum.Parse<BackgroundImageStretch>(iTag);
         }
+        if (TitleAlignmentCombo.SelectedItem is ComboBoxItem taItem && taItem.Tag is string taTag)
+        {
+            s.TitleAlignment = Enum.Parse<TitleAlignment>(taTag);
+        }
         _onAppearanceChanged();
+    }
+
+    private void ArrangementCombo_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_isLoading) return;
+        if (IconArrangementCombo.SelectedItem is ComboBoxItem aItem && aItem.Tag is string aTag)
+        {
+            _config.Style.IconArrangement = Enum.Parse<IconArrangementMode>(aTag);
+            _onItemsChanged();
+        }
     }
 
     private void ColorBox_TextChanged(object sender, TextChangedEventArgs e)

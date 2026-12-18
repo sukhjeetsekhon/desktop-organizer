@@ -20,7 +20,17 @@ public sealed class Win32WindowHelper : IDisposable
     private const uint WM_DESTROY = 0x0002;
     private const uint WM_WINDOWPOSCHANGING = 0x0046;
     private const uint WM_NCCALCSIZE = 0x0083;
+    private const uint WM_NCHITTEST = 0x0084;
     private const uint WM_NCACTIVATE = 0x0086;
+
+    private const int HTLEFT = 10;
+    private const int HTRIGHT = 11;
+    private const int HTTOP = 12;
+    private const int HTTOPLEFT = 13;
+    private const int HTTOPRIGHT = 14;
+    private const int HTBOTTOM = 15;
+    private const int HTBOTTOMLEFT = 16;
+    private const int HTBOTTOMRIGHT = 17;
 
     private static readonly IntPtr HWND_BOTTOM = new(1);
     private static readonly IntPtr HWND_TOPMOST = new(-1);
@@ -35,7 +45,14 @@ public sealed class Win32WindowHelper : IDisposable
     private readonly IntPtr _hwnd;
     private readonly SUBCLASSPROC _subclassProc;
     private bool _pinToBottom = true;
+    private bool _allowEdgeResize = true;
     private bool _disposed;
+
+    public bool AllowEdgeResize
+    {
+        get => _allowEdgeResize;
+        set => _allowEdgeResize = value;
+    }
 
     public Win32WindowHelper(IntPtr hwnd)
     {
@@ -161,6 +178,30 @@ public sealed class Win32WindowHelper : IDisposable
             return new IntPtr(1);
         }
 
+        if (uMsg == WM_NCHITTEST && _allowEdgeResize)
+        {
+            var lp = lParam.ToInt64();
+            var screenX = (short)(lp & 0xFFFF);
+            var screenY = (short)((lp >> 16) & 0xFFFF);
+            if (GetWindowRect(hWnd, out var rc))
+            {
+                const int border = 8;
+                var onLeft = screenX >= rc.Left && screenX < rc.Left + border;
+                var onRight = screenX <= rc.Right && screenX > rc.Right - border;
+                var onTop = screenY >= rc.Top && screenY < rc.Top + border;
+                var onBottom = screenY <= rc.Bottom && screenY > rc.Bottom - border;
+
+                if (onTop && onLeft) return new IntPtr(HTTOPLEFT);
+                if (onTop && onRight) return new IntPtr(HTTOPRIGHT);
+                if (onBottom && onLeft) return new IntPtr(HTBOTTOMLEFT);
+                if (onBottom && onRight) return new IntPtr(HTBOTTOMRIGHT);
+                if (onLeft) return new IntPtr(HTLEFT);
+                if (onRight) return new IntPtr(HTRIGHT);
+                if (onTop) return new IntPtr(HTTOP);
+                if (onBottom) return new IntPtr(HTBOTTOM);
+            }
+        }
+
         if (uMsg == WM_WINDOWPOSCHANGING && _pinToBottom && lParam != IntPtr.Zero)
         {
             var pos = Marshal.PtrToStructure<WINDOWPOS>(lParam);
@@ -234,6 +275,19 @@ public sealed class Win32WindowHelper : IDisposable
 
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
     private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct RECT
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetWindowRect(IntPtr hWnd, out RECT lpRect);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

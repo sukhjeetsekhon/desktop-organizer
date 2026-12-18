@@ -72,10 +72,18 @@ public sealed partial class FrameWindow : Window
     private bool _isSettingsFlyoutOpen;
     private bool _isInternalDrag;
     private BackdropMode? _currentBackdropMode;
-    private bool _usingColorKey;
     private Flyout? _settingsFlyout;
     private PanelSettingsFlyout? _panelSettingsControl;
     private CancellationTokenSource? _previewCts;
+    private List<string> _activeDragPaths = [];
+
+    private readonly Model3DPreviewService _model3DService = new();
+    private Model3DPreviewService.MeshData? _activeMesh3D;
+    private float _meshYaw = 0.6f;
+    private float _meshPitch = 0.4f;
+    private float _meshZoom = 1.0f;
+    private bool _isOrbiting3D;
+    private Windows.Foundation.Point _orbitStartPt;
 
     public FrameWindow(
         PanelConfig config,
@@ -108,7 +116,8 @@ public sealed partial class FrameWindow : Window
         _hwnd = WindowNative.GetWindowHandle(this);
         _win32Helper = new Win32WindowHelper(_hwnd)
         {
-            PinToBottom = !config.BringToFront
+            PinToBottom = !config.BringToFront,
+            AllowEdgeResize = !config.IsLocked
         };
 
         _watcherService = new FolderWatcherService(() =>
@@ -232,29 +241,36 @@ public sealed partial class FrameWindow : Window
             _shadowVisual.Size = new Vector2((float)PanelBorder.ActualWidth, (float)PanelBorder.ActualHeight);
         }
 
-        var useColorKey = style.BackdropMode == BackdropMode.Transparent && style.InfillOpacity <= 0.01;
-        if (_currentBackdropMode != style.BackdropMode || _usingColorKey != useColorKey)
+        if (_currentBackdropMode != style.BackdropMode)
         {
             _currentBackdropMode = style.BackdropMode;
-            _usingColorKey = useColorKey;
-            _win32Helper.SetTransparentBehind(false);
-            _win32Helper.SetColorKeyTransparency(useColorKey, 1, 2, 3);
+            _win32Helper.SetColorKeyTransparency(false);
+            _win32Helper.SetTransparentBehind(style.BackdropMode == BackdropMode.Transparent);
             SystemBackdrop = style.BackdropMode switch
             {
                 BackdropMode.Acrylic => new DesktopAcrylicBackdrop(),
                 BackdropMode.Mica => new MicaBackdrop(),
-                BackdropMode.Transparent => useColorKey ? null : new ThinClearBackdrop(),
+                BackdropMode.Transparent => new TrueTransparentBackdrop(),
                 _ => null
             };
         }
 
-        var colorKeyBrush = new SolidColorBrush(Color.FromArgb(255, 1, 2, 3));
-        RootContainer.Background = useColorKey ? colorKeyBrush : new SolidColorBrush(Colors.Transparent);
+        RootContainer.Background = new SolidColorBrush(Colors.Transparent);
         TitleText.Foreground = new SolidColorBrush(ParseColor(style.TitleColor, 1.0));
+        TitleText.HorizontalAlignment = style.TitleAlignment switch
+        {
+            TitleAlignment.Center => HorizontalAlignment.Center,
+            TitleAlignment.Right => HorizontalAlignment.Right,
+            _ => HorizontalAlignment.Left
+        };
+        TitleText.TextAlignment = style.TitleAlignment switch
+        {
+            TitleAlignment.Center => TextAlignment.Center,
+            TitleAlignment.Right => TextAlignment.Right,
+            _ => TextAlignment.Left
+        };
         TabStripRow.Background = new SolidColorBrush(ParseColor(style.TabStripColor, style.TabStripOpacity));
-        PanelBorder.Background = useColorKey
-            ? colorKeyBrush
-            : new SolidColorBrush(ParseColor(style.InfillColor, style.InfillOpacity));
+        PanelBorder.Background = new SolidColorBrush(ParseColor(style.InfillColor, style.InfillOpacity));
         HeaderBar.Background = new SolidColorBrush(ParseColor(style.HeaderColor, style.HeaderOpacity));
         PanelBorder.BorderBrush = new SolidColorBrush(ParseColor(style.BorderColor, 1.0));
         PanelBorder.BorderThickness = new Thickness(style.BorderThickness);
@@ -469,6 +485,15 @@ public sealed partial class FrameWindow : Window
 
             btn.Click += (_, _) =>
             {
+                if (index == _config.ActiveTabIndex)
+                {
+                    var nav = GetNavState(tab);
+                    if (!string.IsNullOrWhiteSpace(nav.CurrentPath))
+                    {
+                        NavigateTo(null);
+                    }
+                    return;
+                }
                 _config.ActiveTabIndex = index;
                 BuildTabs();
                 RefreshCurrentView();
@@ -671,7 +696,140 @@ public sealed partial class FrameWindow : Window
             _items.Add(CreateItemVm(item));
         }
 
+        ApplyIconArrangementLayout();
         _ = LoadIconsAsync(_items.ToList(), ct);
+    }
+
+    private void ApplyIconArrangementLayout()
+    {
+        var isFree = _config.Style.IconArrangement != IconArrangementMode.TopLeft;
+        ItemsGrid.Visibility = isFree ? Visibility.Collapsed : Visibility.Visible;
+        FreeformScroll.Visibility = isFree ? Visibility.Visible : Visibility.Collapsed;
+        if (isFree)
+        {
+            RenderFreeformCanvas();
+        }
+    }
+
+    private void RenderFreeformCanvas()
+    {
+        FreeformCanvas.Children.Clear();
+        var tab = GetActiveTab();
+        if (tab is null) return;
+
+        const double cellW = 96;
+        const double cellH = 104;
+        var cols = Math.Max(1, (int)((_config.Width - 36) / cellW));
+        var labelBrush = new SolidColorBrush(ParseColor(_config.Style.LabelColor, 1.0));
+        var safeFont = Math.Max(6.0, _config.Style.FontSize);
+        var safeIcon = Math.Max(16.0, _config.Style.IconSize);
+
+        for (var i = 0; i < _items.Count; i++)
+        {
+            var vm = _items[i];
+            vm.LabelBrush = labelBrush;
+            vm.FontSize = safeFont;
+            vm.IconSize = safeIcon;
+
+            double x, y;
+            if (tab.FreeformPositions.TryGetValue(vm.Path, out var saved))
+            {
+                x = saved.X;
+                y = saved.Y;
+            }
+            else
+            {
+                x = (i % cols) * cellW + 8;
+                y = (i / cols) * cellH + 8;
+            }
+
+            var tile = new StackPanel
+            {
+                Width = 86,
+                Padding = new Thickness(6),
+                Spacing = 3,
+                CornerRadius = new CornerRadius(6),
+                Background = new SolidColorBrush(Colors.Transparent),
+                DataContext = vm
+            };
+
+            var img = new Image
+            {
+                Width = safeIcon,
+                Height = safeIcon,
+                Stretch = Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Center
+            };
+            img.SetBinding(Image.SourceProperty, new Microsoft.UI.Xaml.Data.Binding { Source = vm, Path = new PropertyPath(nameof(FrameItemViewModel.Icon)) });
+            tile.Children.Add(img);
+            tile.Children.Add(new TextBlock
+            {
+                Text = vm.DisplayName,
+                Foreground = labelBrush,
+                FontSize = safeFont,
+                TextAlignment = TextAlignment.Center,
+                TextWrapping = TextWrapping.Wrap,
+                MaxLines = 2,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            });
+
+            Canvas.SetLeft(tile, x);
+            Canvas.SetTop(tile, y);
+
+            var dragging = false;
+            var startCursor = new POINT();
+            double startX = x, startY = y;
+
+            tile.PointerPressed += (_, e) =>
+            {
+                if (!e.GetCurrentPoint(tile).Properties.IsLeftButtonPressed) return;
+                dragging = true;
+                GetCursorPos(out startCursor);
+                startX = Canvas.GetLeft(tile);
+                startY = Canvas.GetTop(tile);
+                tile.CapturePointer(e.Pointer);
+                if (_config.ShowFilePreview) _ = UpdatePreviewAsync(vm);
+            };
+            tile.PointerMoved += (_, _) =>
+            {
+                if (!dragging) return;
+                GetCursorPos(out var cur);
+                var scale = GetDpiScale();
+                var nx = Math.Max(0, startX + (cur.X - startCursor.X) / scale);
+                var ny = Math.Max(0, startY + (cur.Y - startCursor.Y) / scale);
+                Canvas.SetLeft(tile, nx);
+                Canvas.SetTop(tile, ny);
+            };
+            tile.PointerReleased += (_, e) =>
+            {
+                if (!dragging) return;
+                dragging = false;
+                tile.ReleasePointerCapture(e.Pointer);
+                var fx = Canvas.GetLeft(tile);
+                var fy = Canvas.GetTop(tile);
+                if (_config.Style.IconArrangement == IconArrangementMode.SnapToGrid)
+                {
+                    fx = Math.Round(fx / cellW) * cellW + 8;
+                    fy = Math.Round(fy / cellH) * cellH + 8;
+                    Canvas.SetLeft(tile, fx);
+                    Canvas.SetTop(tile, fy);
+                }
+                tab.FreeformPositions[vm.Path] = new ItemPosition { X = fx, Y = fy };
+                _onConfigChanged();
+            };
+            tile.DoubleTapped += (_, _) =>
+            {
+                ItemsGrid.SelectedItem = vm;
+                ItemsGrid_DoubleTapped(tile, new DoubleTappedRoutedEventArgs());
+            };
+            tile.RightTapped += (_, _) =>
+            {
+                GetCursorPos(out var pt);
+                _shellService.ShowContextMenu(_hwnd, vm.Path, pt.X, pt.Y);
+            };
+
+            FreeformCanvas.Children.Add(tile);
+        }
     }
 
     private void UpdateNavigationBar(TabConfig tab, TabNavigationState nav)
@@ -1034,6 +1192,78 @@ public sealed partial class FrameWindow : Window
         }
     }
 
+    private void ItemTile_DragOver(object sender, DragEventArgs e)
+    {
+        if (sender is not StackPanel panel || panel.DataContext is not FrameItemViewModel targetVm)
+            return;
+
+        if (!targetVm.IsFolder && !Directory.Exists(targetVm.Path))
+            return;
+
+        // Don't allow dropping a folder into itself
+        if (_activeDragPaths.Any(p => string.Equals(p, targetVm.Path, StringComparison.OrdinalIgnoreCase)))
+            return;
+
+        if (e.DataView.Contains(StandardDataFormats.StorageItems) || (_isInternalDrag && _activeDragPaths.Count > 0))
+        {
+            panel.Background = new SolidColorBrush(Color.FromArgb(90, 56, 189, 248));
+            e.AcceptedOperation = DataPackageOperation.Move;
+            e.DragUIOverride.Caption = $"Move to {targetVm.DisplayName}";
+            e.Handled = true;
+        }
+    }
+
+    private void ItemTile_DragLeave(object sender, DragEventArgs e)
+    {
+        if (sender is StackPanel panel)
+        {
+            panel.Background = new SolidColorBrush(Colors.Transparent);
+        }
+    }
+
+    private async void ItemTile_Drop(object sender, DragEventArgs e)
+    {
+        if (sender is not StackPanel panel || panel.DataContext is not FrameItemViewModel targetVm)
+            return;
+
+        panel.Background = new SolidColorBrush(Colors.Transparent);
+        if (!targetVm.IsFolder && !Directory.Exists(targetVm.Path))
+            return;
+
+        if (_activeDragPaths.Any(p => string.Equals(p, targetVm.Path, StringComparison.OrdinalIgnoreCase)))
+            return;
+
+        e.Handled = true;
+        IReadOnlyList<IStorageItem>? droppedItems = null;
+        try
+        {
+            if (_isInternalDrag && _activeDragPaths.Count > 0)
+            {
+                droppedItems = await DragDropService.ResolveStorageItemsAsync(_activeDragPaths);
+            }
+            else if (e.DataView.Contains(StandardDataFormats.StorageItems))
+            {
+                droppedItems = await e.DataView.GetStorageItemsAsync();
+            }
+        }
+        catch (COMException)
+        {
+            return;
+        }
+
+        if (droppedItems is { Count: > 0 })
+        {
+            var targetTab = new TabConfig { TabType = TabType.FolderPortal, FolderPath = targetVm.Path };
+            if (await _dragDropService.DropIntoTabAsync(targetTab, targetVm.Path, droppedItems))
+            {
+                _isInternalDrag = false;
+                _activeDragPaths.Clear();
+                _onConfigChanged();
+                RefreshCurrentView();
+            }
+        }
+    }
+
     private void ItemsGrid_DragItemsStarting(object sender, DragItemsStartingEventArgs e)
     {
         _isInternalDrag = true;
@@ -1042,6 +1272,7 @@ public sealed partial class FrameWindow : Window
             .Select(x => x.Path)
             .Where(p => !string.IsNullOrWhiteSpace(p))
             .ToList();
+        _activeDragPaths = paths;
 
         if (paths.Count == 0) return;
 
@@ -1070,6 +1301,7 @@ public sealed partial class FrameWindow : Window
     {
         if (!_isInternalDrag) return;
         _isInternalDrag = false;
+        _activeDragPaths.Clear();
 
         var tab = GetActiveTab();
         if (tab is null) return;
@@ -1291,6 +1523,7 @@ public sealed partial class FrameWindow : Window
                 {
                     if (AppWindow.Presenter is OverlappedPresenter p) p.IsResizable = !_config.IsLocked;
                     _win32Helper.PinToBottom = !_config.BringToFront;
+                    _win32Helper.AllowEdgeResize = !_config.IsLocked;
                     if (!_config.ShowFilePreview) HidePreview();
                     _onConfigChanged();
                 },
@@ -1327,11 +1560,52 @@ public sealed partial class FrameWindow : Window
     private void HidePreview()
     {
         _previewCts?.Cancel();
+        _activeMesh3D = null;
         PreviewMedia.MediaPlayer?.Pause();
         PreviewMedia.Source = null;
         PreviewImage.Source = null;
         PreviewTextBlock.Text = string.Empty;
         PreviewPane.Visibility = Visibility.Collapsed;
+    }
+
+    private void Preview3D_PointerPressed(object sender, PointerRoutedEventArgs e)
+    {
+        if (_activeMesh3D is null) return;
+        if (!e.GetCurrentPoint(PreviewImage).Properties.IsLeftButtonPressed) return;
+        _isOrbiting3D = true;
+        _orbitStartPt = e.GetCurrentPoint(PreviewImage).Position;
+        PreviewImage.CapturePointer(e.Pointer);
+        e.Handled = true;
+    }
+
+    private void Preview3D_PointerMoved(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_isOrbiting3D || _activeMesh3D is null) return;
+        var pt = e.GetCurrentPoint(PreviewImage).Position;
+        var dx = (float)(pt.X - _orbitStartPt.X);
+        var dy = (float)(pt.Y - _orbitStartPt.Y);
+        _orbitStartPt = pt;
+        _meshYaw += dx * 0.015f;
+        _meshPitch += dy * 0.015f;
+        PreviewImage.Source = Model3DPreviewService.RenderToBitmap(_activeMesh3D, 260, 140, _meshYaw, _meshPitch, _meshZoom);
+        e.Handled = true;
+    }
+
+    private void Preview3D_PointerReleased(object sender, PointerRoutedEventArgs e)
+    {
+        if (!_isOrbiting3D) return;
+        _isOrbiting3D = false;
+        PreviewImage.ReleasePointerCapture(e.Pointer);
+        e.Handled = true;
+    }
+
+    private void Preview3D_PointerWheelChanged(object sender, PointerRoutedEventArgs e)
+    {
+        if (_activeMesh3D is null) return;
+        var delta = e.GetCurrentPoint(PreviewImage).Properties.MouseWheelDelta;
+        _meshZoom = Math.Clamp(_meshZoom + (delta > 0 ? 0.15f : -0.15f), 0.35f, 4.0f);
+        PreviewImage.Source = Model3DPreviewService.RenderToBitmap(_activeMesh3D, 260, 140, _meshYaw, _meshPitch, _meshZoom);
+        e.Handled = true;
     }
 
     private async Task UpdatePreviewAsync(FrameItemViewModel vm)
@@ -1350,6 +1624,38 @@ public sealed partial class FrameWindow : Window
 
         var ext = Path.GetExtension(path).ToLowerInvariant();
         PreviewTitleText.Text = Path.GetFileName(path);
+
+        if (Model3DPreviewService.IsModel3DExtension(ext))
+        {
+            PreviewTextScroll.Visibility = Visibility.Collapsed;
+            PreviewMedia.Visibility = Visibility.Collapsed;
+            PreviewMedia.Source = null;
+            PreviewImage.Visibility = Visibility.Visible;
+            PreviewPane.Visibility = Visibility.Visible;
+
+            try
+            {
+                var mesh = await Task.Run(() => _model3DService.LoadMesh(path), ct);
+                if (ct.IsCancellationRequested || mesh is null)
+                {
+                    if (!ct.IsCancellationRequested) HidePreview();
+                    return;
+                }
+                _activeMesh3D = mesh;
+                _meshYaw = 0.6f;
+                _meshPitch = 0.4f;
+                _meshZoom = 1.0f;
+                PreviewTitleText.Text = $"{Path.GetFileName(path)} ({mesh.OriginalTriangleCount:N0} tris — drag to orbit)";
+                PreviewImage.Source = Model3DPreviewService.RenderToBitmap(mesh, 260, 140, _meshYaw, _meshPitch, _meshZoom);
+            }
+            catch
+            {
+                HidePreview();
+            }
+            return;
+        }
+
+        _activeMesh3D = null;
 
         if (IsImageExtension(ext))
         {

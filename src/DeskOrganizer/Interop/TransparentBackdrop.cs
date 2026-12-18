@@ -1,42 +1,29 @@
-using Microsoft.UI;
 using Microsoft.UI.Composition;
-using Microsoft.UI.Composition.SystemBackdrops;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Media;
 
 namespace DeskOrganizer.Interop;
 
 /// <summary>
-/// Ultra-clear thin glass SystemBackdrop with zero tint/luminosity opacity,
-/// used for translucent Transparent mode when InfillOpacity > 0.
+/// True per-pixel transparent SystemBackdrop for WinUI 3.
+/// Must be paired with DwmEnableBlurBehindWindow (empty region) on the host HWND.
 /// </summary>
-public sealed class ThinClearBackdrop : SystemBackdrop
+public sealed class TrueTransparentBackdrop : SystemBackdrop
 {
-    private DesktopAcrylicController? _controller;
-    private SystemBackdropConfiguration? _config;
+    private Windows.UI.Composition.Compositor? _compositor;
+    private Windows.UI.Composition.CompositionColorBrush? _brush;
 
     protected override void OnTargetConnected(ICompositionSupportsSystemBackdrop connectedTarget, XamlRoot xamlRoot)
     {
-        _config = GetDefaultSystemBackdropConfiguration(connectedTarget, xamlRoot)
-                  ?? new SystemBackdropConfiguration { IsInputActive = true };
-        _config.IsInputActive = true;
-
-        _controller = new DesktopAcrylicController
-        {
-            Kind = DesktopAcrylicKind.Thin,
-            TintColor = Colors.Transparent,
-            TintOpacity = 0f,
-            LuminosityOpacity = 0f,
-            FallbackColor = Colors.Transparent
-        };
-        _controller.SetSystemBackdropConfiguration(_config);
-        _controller.AddSystemBackdropTarget(connectedTarget);
+        _compositor ??= new Windows.UI.Composition.Compositor();
+        _brush = _compositor.CreateColorBrush(Windows.UI.Color.FromArgb(0, 0, 0, 0));
+        connectedTarget.SystemBackdrop = _brush;
     }
 
     protected override void OnTargetDisconnected(ICompositionSupportsSystemBackdrop disconnectedTarget)
     {
-        _controller?.Dispose();
-        _controller = null;
-        _config = null;
+        disconnectedTarget.SystemBackdrop = null;
+        _brush?.Dispose();
+        _brush = null;
     }
 }

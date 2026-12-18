@@ -280,7 +280,17 @@
                         RightTapped="ItemsGrid_RightTapped">
                         <GridView.ItemTemplate>
                             <DataTemplate>
-                                <StackPanel Width="86" Padding="6" Spacing="3" HorizontalAlignment="Center">
+                                <StackPanel
+                                    Width="86"
+                                    Padding="6"
+                                    Spacing="3"
+                                    HorizontalAlignment="Center"
+                                    CornerRadius="6"
+                                    Background="Transparent"
+                                    AllowDrop="True"
+                                    DragOver="ItemTile_DragOver"
+                                    DragLeave="ItemTile_DragLeave"
+                                    Drop="ItemTile_Drop">
                                     <Image
                                         Source="{Binding Icon}"
                                         Width="{Binding IconSize}"
@@ -306,6 +316,16 @@
                             </DataTemplate>
                         </GridView.ItemTemplate>
                     </GridView>
+
+                    <!-- Freeform / Snap-to-Grid Canvas -->
+                    <ScrollViewer
+                        x:Name="FreeformScroll"
+                        Grid.Row="0"
+                        HorizontalScrollBarVisibility="Auto"
+                        VerticalScrollBarVisibility="Auto"
+                        Visibility="Collapsed">
+                        <Canvas x:Name="FreeformCanvas" Background="Transparent" MinWidth="400" MinHeight="300" />
+                    </ScrollViewer>
 
                     <!-- Inline File / Media Preview Pane -->
                     <Border
@@ -364,7 +384,11 @@
                                 x:Name="PreviewImage"
                                 Grid.Row="1"
                                 Stretch="Uniform"
-                                Visibility="Collapsed" />
+                                Visibility="Collapsed"
+                                PointerPressed="Preview3D_PointerPressed"
+                                PointerMoved="Preview3D_PointerMoved"
+                                PointerReleased="Preview3D_PointerReleased"
+                                PointerWheelChanged="Preview3D_PointerWheelChanged" />
                             <MediaPlayerElement
                                 x:Name="PreviewMedia"
                                 Grid.Row="1"

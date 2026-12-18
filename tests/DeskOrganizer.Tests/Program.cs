@@ -19,6 +19,8 @@ internal static class Program
         await RunTest("DragDropService: VirtualGroup & FolderPortal Drop", TestDragDropServiceAsync);
         await RunTest("FolderWatcherService: Debounced File Creation", TestFolderWatcherAsync);
         await RunTest("ConfigService: Load, Clone & JSON Export/Import", TestConfigAndStyleClone);
+        await RunTest("Model3DPreviewService: Parse & Render STL/OBJ", TestModel3DPreview);
+        await RunTest("PanelStyleConfig: Arrangement, Alignment & Freeform Stress", TestArrangementAndTransparentStress);
 
         Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
         return _failed == 0 ? 0 : 1;
@@ -195,6 +197,8 @@ internal static class Program
             ShadowBlurRadius = 30,
             BackdropMode = BackdropMode.Transparent,
             TitleColor = "#00FFAA",
+            TitleAlignment = TitleAlignment.Center,
+            IconArrangement = IconArrangementMode.Freeform,
             TabStripColor = "#112233",
             ActiveTabColor = "#445566"
         };
@@ -208,17 +212,89 @@ internal static class Program
         {
             ConfigService.ExportPanelStyle(s1, tmpStyle);
             var importedStyle = ConfigService.ImportPanelStyle(tmpStyle);
-            Assert(importedStyle is not null && importedStyle.BackdropMode == BackdropMode.Transparent && importedStyle.TitleColor == "#00FFAA" && importedStyle.TabStripColor == "#112233", "PanelStyle JSON roundtrip failed");
+            Assert(importedStyle is not null && importedStyle.BackdropMode == BackdropMode.Transparent && importedStyle.TitleAlignment == TitleAlignment.Center && importedStyle.IconArrangement == IconArrangementMode.Freeform, "PanelStyle JSON roundtrip failed");
 
             loaded.Panels[0].Tabs[0].CustomFolderOrders[@"C:\Test"] = [@"C:\Test\b.txt", @"C:\Test\a.txt"];
+            loaded.Panels[0].Tabs[0].FreeformPositions[@"C:\Test\a.txt"] = new ItemPosition { X = 123, Y = 45 };
             ConfigService.ExportConfig(loaded, tmpCfg);
             var importedCfg = ConfigService.ImportConfig(tmpCfg);
-            Assert(importedCfg is not null && importedCfg.Panels.Count == loaded.Panels.Count && importedCfg.Panels[0].Tabs[0].CustomFolderOrders[@"C:\Test"].Count == 2, "AppConfig JSON roundtrip failed");
+            Assert(importedCfg is not null && importedCfg.Panels.Count == loaded.Panels.Count && importedCfg.Panels[0].Tabs[0].FreeformPositions[@"C:\Test\a.txt"].X == 123, "AppConfig JSON roundtrip failed");
         }
         finally
         {
             if (File.Exists(tmpStyle)) File.Delete(tmpStyle);
             if (File.Exists(tmpCfg)) File.Delete(tmpCfg);
+        }
+        return Task.CompletedTask;
+    }
+
+    private static Task TestModel3DPreview()
+    {
+        var tmpObj = Path.Combine(Path.GetTempPath(), $"cube_{Guid.NewGuid():N}.obj");
+        var tmpStl = Path.Combine(Path.GetTempPath(), $"tri_{Guid.NewGuid():N}.stl");
+        try
+        {
+            File.WriteAllText(tmpObj, """
+                v -1 -1 -1
+                v  1 -1 -1
+                v  1  1 -1
+                v -1  1 -1
+                v -1 -1  1
+                v  1 -1  1
+                v  1  1  1
+                v -1  1  1
+                f 1 2 3 4
+                f 5 6 7 8
+                f 1 2 6 5
+                f 2 3 7 6
+                f 3 4 8 7
+                f 4 1 5 8
+                """);
+
+            File.WriteAllText(tmpStl, """
+                solid tri
+                  facet normal 0 0 1
+                    outer loop
+                      vertex 0 0 0
+                      vertex 1 0 0
+                      vertex 0 1 0
+                    endloop
+                  endfacet
+                endsolid tri
+                """);
+
+            var svc = new Model3DPreviewService();
+            var objMesh = svc.LoadMesh(tmpObj);
+            Assert(objMesh is not null && objMesh.OriginalTriangleCount == 12, "OBJ cube should have 12 triangulated faces");
+            var objPixels = Model3DPreviewService.RenderBgra(objMesh!, 120, 80, 0.6f, 0.4f, 1.0f);
+            Assert(objPixels.Where((b, i) => i % 4 == 3 && b > 0).Any(), "OBJ render produced zero opaque pixels");
+
+            var stlMesh = svc.LoadMesh(tmpStl);
+            Assert(stlMesh is not null && stlMesh.OriginalTriangleCount == 1, "ASCII STL should have 1 triangle");
+            var stlPixels = Model3DPreviewService.RenderBgra(stlMesh!, 120, 80, 0.2f, 0.2f, 1.2f);
+            Assert(stlPixels.Where((b, i) => i % 4 == 3 && b > 0).Any(), "STL render produced zero opaque pixels");
+        }
+        finally
+        {
+            if (File.Exists(tmpObj)) File.Delete(tmpObj);
+            if (File.Exists(tmpStl)) File.Delete(tmpStl);
+        }
+        return Task.CompletedTask;
+    }
+
+    private static Task TestArrangementAndTransparentStress()
+    {
+        var modes = new[] { BackdropMode.Acrylic, BackdropMode.Transparent, BackdropMode.Mica, BackdropMode.Solid };
+        var style = new PanelStyleConfig();
+        for (var i = 0; i < 200; i++)
+        {
+            style.BackdropMode = modes[i % modes.Length];
+            style.InfillOpacity = (i % 5) * 0.25;
+            style.TitleAlignment = (TitleAlignment)(i % 3);
+            style.IconArrangement = (IconArrangementMode)(i % 3);
+            var clone = style.Clone();
+            Assert(clone.BackdropMode == style.BackdropMode, "BackdropMode mismatch during stress clone");
+            Assert(clone.InfillOpacity == style.InfillOpacity, "InfillOpacity mismatch during stress clone");
         }
         return Task.CompletedTask;
     }

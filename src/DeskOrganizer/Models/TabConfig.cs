@@ -6,6 +6,12 @@ public enum TabType
     VirtualGroup
 }
 
+public sealed class ItemPosition
+{
+    public double X { get; set; }
+    public double Y { get; set; }
+}
+
 /// <summary>
 /// Represents a single tab within a desktop panel.
 /// </summary>
@@ -17,4 +23,5 @@ public sealed class TabConfig
     public string FolderPath { get; set; } = string.Empty;
     public List<FrameItem> Items { get; set; } = [];
     public Dictionary<string, List<string>> CustomFolderOrders { get; set; } = new(StringComparer.OrdinalIgnoreCase);
+    public Dictionary<string, ItemPosition> FreeformPositions { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }

@@ -8,6 +8,20 @@ public enum BackdropMode
     Transparent
 }
 
+public enum TitleAlignment
+{
+    Left,
+    Center,
+    Right
+}
+
+public enum IconArrangementMode
+{
+    TopLeft,
+    SnapToGrid,
+    Freeform
+}
+
 public enum BackgroundImageStretch
 {
     UniformToFill,
@@ -29,6 +43,8 @@ public sealed class PanelStyleConfig
     public string HeaderColor { get; set; } = "#141418";
     public double HeaderOpacity { get; set; } = 0.85;
     public string TitleColor { get; set; } = "#F5F5F7";
+    public TitleAlignment TitleAlignment { get; set; } = TitleAlignment.Left;
+    public IconArrangementMode IconArrangement { get; set; } = IconArrangementMode.TopLeft;
 
     // Tab Strip
     public string TabStripColor { get; set; } = "#000000";
