@@ -7,57 +7,59 @@ namespace DeskOrganizer.Interop;
 
 /// <summary>
 /// True per-pixel transparent SystemBackdrop for WinUI 3.
-/// Ensures a UWP Windows.System.DispatcherQueue exists on the UI thread before creating
-/// Windows.UI.Composition.Compositor, and pairs with DwmEnableBlurBehindWindow (empty region).
+/// Logs diagnostic HRESULTs to %AppData%\DeskOrganizer\transparency_diag.log.
 /// </summary>
 public sealed class TrueTransparentBackdrop : SystemBackdrop
 {
-    private static IntPtr _dispatcherQueueController;
-    private Windows.UI.Composition.Compositor? _compositor;
-    private Windows.UI.Composition.CompositionColorBrush? _brush;
+    private Microsoft.UI.Composition.SystemBackdrops.DesktopAcrylicController? _controller;
+
+    public static void LogDiag(string message)
+    {
+        try
+        {
+            var dir = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                "DeskOrganizer");
+            Directory.CreateDirectory(dir);
+            File.AppendAllText(
+                Path.Combine(dir, "transparency_diag.log"),
+                $"[{DateTime.Now:HH:mm:ss.fff}] {message}\n");
+        }
+        catch { }
+    }
 
     protected override void OnTargetConnected(ICompositionSupportsSystemBackdrop connectedTarget, XamlRoot xamlRoot)
     {
-        EnsureSystemDispatcherQueue();
-        _compositor ??= new Windows.UI.Composition.Compositor();
-        _brush = _compositor.CreateColorBrush(Windows.UI.Color.FromArgb(0, 0, 0, 0));
-        connectedTarget.SystemBackdrop = _brush;
+        try
+        {
+            var config = GetDefaultSystemBackdropConfiguration(connectedTarget, xamlRoot)
+                         ?? new Microsoft.UI.Composition.SystemBackdrops.SystemBackdropConfiguration();
+            config.IsInputActive = true;
+            config.Theme = Microsoft.UI.Composition.SystemBackdrops.SystemBackdropTheme.Dark;
+
+            _controller = new Microsoft.UI.Composition.SystemBackdrops.DesktopAcrylicController
+            {
+                Kind = Microsoft.UI.Composition.SystemBackdrops.DesktopAcrylicKind.Thin,
+                TintColor = Microsoft.UI.Colors.Transparent,
+                TintOpacity = 0f,
+                LuminosityOpacity = 0f,
+                FallbackColor = Microsoft.UI.Colors.Transparent
+            };
+            _controller.SetSystemBackdropConfiguration(config);
+            _controller.AddSystemBackdropTarget(connectedTarget);
+            LogDiag($"TrueTransparentBackdrop(ThinAcrylic) OnTargetConnected OK | IsSupported={Microsoft.UI.Composition.SystemBackdrops.DesktopAcrylicController.IsSupported()}");
+        }
+        catch (Exception ex)
+        {
+            LogDiag($"TrueTransparentBackdrop.OnTargetConnected FAILED: {ex.GetType().Name}: {ex.Message}");
+            throw;
+        }
     }
 
     protected override void OnTargetDisconnected(ICompositionSupportsSystemBackdrop disconnectedTarget)
     {
-        disconnectedTarget.SystemBackdrop = null;
-        _brush?.Dispose();
-        _brush = null;
+        LogDiag("TrueTransparentBackdrop.OnTargetDisconnected");
+        _controller?.Dispose();
+        _controller = null;
     }
-
-    private static void EnsureSystemDispatcherQueue()
-    {
-        if (Windows.System.DispatcherQueue.GetForCurrentThread() is not null ||
-            _dispatcherQueueController != IntPtr.Zero)
-        {
-            return;
-        }
-
-        var options = new DispatcherQueueOptions
-        {
-            dwSize = Marshal.SizeOf<DispatcherQueueOptions>(),
-            threadType = 2,    // DQTYPE_THREAD_CURRENT
-            apartmentType = 2  // DQTAT_COM_STA
-        };
-        CreateDispatcherQueueController(options, out _dispatcherQueueController);
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct DispatcherQueueOptions
-    {
-        public int dwSize;
-        public int threadType;
-        public int apartmentType;
-    }
-
-    [DllImport("CoreMessaging.dll")]
-    private static extern int CreateDispatcherQueueController(
-        DispatcherQueueOptions options,
-        out IntPtr dispatcherQueueController);
 }

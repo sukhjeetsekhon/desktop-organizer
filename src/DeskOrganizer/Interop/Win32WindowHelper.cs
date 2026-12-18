@@ -15,9 +15,12 @@ public sealed class Win32WindowHelper : IDisposable
     private const int WS_EX_TOOLWINDOW = 0x00000080;
     private const int WS_EX_LAYERED = 0x00080000;
     private const int WS_EX_APPWINDOW = 0x00040000;
+    private const int WS_EX_NOREDIRECTIONBITMAP = 0x00200000;
     private const uint LWA_COLORKEY = 0x00000001;
+    private const uint LWA_ALPHA = 0x00000002;
 
     private const uint WM_DESTROY = 0x0002;
+    private const uint WM_ERASEBKGND = 0x0014;
     private const uint WM_WINDOWPOSCHANGING = 0x0046;
     private const uint WM_NCCALCSIZE = 0x0083;
     private const uint WM_NCHITTEST = 0x0084;
@@ -46,6 +49,7 @@ public sealed class Win32WindowHelper : IDisposable
     private readonly SUBCLASSPROC _subclassProc;
     private bool _pinToBottom = true;
     private bool _allowEdgeResize = true;
+    private bool _transparentBehind;
     private bool _disposed;
 
     public bool AllowEdgeResize
@@ -81,6 +85,27 @@ public sealed class Win32WindowHelper : IDisposable
         }
     }
 
+    public void SetWindowOpacity(double opacity)
+    {
+        var exStyle = GetWindowLongPtr(_hwnd, GWL_EXSTYLE).ToInt64();
+        if (opacity >= 0.999)
+        {
+            if ((exStyle & WS_EX_LAYERED) != 0)
+            {
+                SetWindowLongPtr(_hwnd, GWL_EXSTYLE, new IntPtr(exStyle & ~WS_EX_LAYERED));
+            }
+            return;
+        }
+
+        if ((exStyle & WS_EX_LAYERED) == 0)
+        {
+            SetWindowLongPtr(_hwnd, GWL_EXSTYLE, new IntPtr(exStyle | WS_EX_LAYERED));
+        }
+
+        var alpha = (byte)(Math.Clamp(opacity, 0.15, 1.0) * 255);
+        SetLayeredWindowAttributes(_hwnd, 0, alpha, LWA_ALPHA);
+    }
+
     public void SetColorKeyTransparency(bool enabled, byte r = 1, byte g = 2, byte b = 3)
     {
         var exStyle = GetWindowLongPtr(_hwnd, GWL_EXSTYLE).ToInt64();
@@ -101,8 +126,36 @@ public sealed class Win32WindowHelper : IDisposable
 
     public void SetTransparentBehind(bool enabled)
     {
+        _transparentBehind = enabled;
+        var exStyle = GetWindowLongPtr(_hwnd, GWL_EXSTYLE).ToInt64();
         if (enabled)
         {
+            var accent = new AccentPolicy
+            {
+                AccentState = 2, // ACCENT_ENABLE_TRANSPARENTGRADIENT
+                AccentFlags = 2,
+                GradientColor = 0x00000000 // Fully transparent ARGB
+            };
+            var accentSize = Marshal.SizeOf<AccentPolicy>();
+            var accentPtr = Marshal.AllocHGlobal(accentSize);
+            try
+            {
+                Marshal.StructureToPtr(accent, accentPtr, false);
+                var data = new WindowCompositionAttributeData
+                {
+                    Attribute = 19, // WCA_ACCENT_POLICY
+                    SizeOfData = accentSize,
+                    Data = accentPtr
+                };
+                var ok = SetWindowCompositionAttribute(_hwnd, ref data);
+                TrueTransparentBackdrop.LogDiag($"SetWindowCompositionAttribute(TRANSPARENTGRADIENT) ok={ok}");
+            }
+            finally
+            {
+                Marshal.FreeHGlobal(accentPtr);
+            }
+
+            ExtendDwmFrame();
             var rgn = CreateRectRgn(-2, -2, -1, -1);
             var bb = new DWM_BLURBEHIND
             {
@@ -110,19 +163,25 @@ public sealed class Win32WindowHelper : IDisposable
                 fEnable = true,
                 hRgnBlur = rgn
             };
-            DwmEnableBlurBehindWindow(_hwnd, ref bb);
+            var hr = DwmEnableBlurBehindWindow(_hwnd, ref bb);
             DeleteObject(rgn);
+            var updatedEx = GetWindowLongPtr(_hwnd, GWL_EXSTYLE).ToInt64();
+            var style = GetWindowLongPtr(_hwnd, GWL_STYLE).ToInt64();
+            TrueTransparentBackdrop.LogDiag($"SetTransparentBehind(true) HR=0x{hr:X8} | GWL_STYLE=0x{style:X} | GWL_EXSTYLE=0x{updatedEx:X}");
         }
         else
         {
+            SetWindowLongPtr(_hwnd, GWL_EXSTYLE, new IntPtr(exStyle & ~WS_EX_NOREDIRECTIONBITMAP));
             var bb = new DWM_BLURBEHIND
             {
                 dwFlags = 0x00000001, // DWM_BB_ENABLE
                 fEnable = false,
                 hRgnBlur = IntPtr.Zero
             };
-            DwmEnableBlurBehindWindow(_hwnd, ref bb);
+            var hr = DwmEnableBlurBehindWindow(_hwnd, ref bb);
+            TrueTransparentBackdrop.LogDiag($"SetTransparentBehind(false) HR=0x{hr:X8}");
         }
+        SetWindowPos(_hwnd, IntPtr.Zero, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     }
 
     public void SendToBottom()
@@ -171,6 +230,11 @@ public sealed class Win32WindowHelper : IDisposable
         {
             // Eliminate the DWM non-client top border/white strip completely
             return IntPtr.Zero;
+        }
+
+        if (uMsg == WM_ERASEBKGND && _transparentBehind)
+        {
+            return new IntPtr(1);
         }
 
         if (uMsg == WM_NCACTIVATE)
@@ -245,6 +309,26 @@ public sealed class Win32WindowHelper : IDisposable
         public int cy;
         public uint flags;
     }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct AccentPolicy
+    {
+        public int AccentState;
+        public int AccentFlags;
+        public uint GradientColor;
+        public int AnimationId;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct WindowCompositionAttributeData
+    {
+        public int Attribute;
+        public IntPtr Data;
+        public int SizeOfData;
+    }
+
+    [DllImport("user32.dll")]
+    private static extern int SetWindowCompositionAttribute(IntPtr hwnd, ref WindowCompositionAttributeData data);
 
     [StructLayout(LayoutKind.Sequential)]
     private struct DWM_BLURBEHIND

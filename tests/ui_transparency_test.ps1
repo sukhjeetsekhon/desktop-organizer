@@ -93,11 +93,32 @@ $bgForm.BackColor = [System.Drawing.Color]::FromArgb(255, 255, 0, 255)
 $bgForm.StartPosition = "Manual"
 $bgForm.Location = New-Object System.Drawing.Point(80, 80)
 $bgForm.Size = New-Object System.Drawing.Size(520, 420)
+$bgForm.TopMost = $true
 $bgForm.Show()
 [System.Windows.Forms.Application]::DoEvents()
 
 $proc = Start-Process -FilePath $exe -PassThru
 Start-Sleep -Seconds 3
+
+# Ensure DeskOrganizer sits directly above the magenta window
+Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public static class ZOrderTest {
+    [DllImport("user32.dll")] public static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int X, int Y, int cx, int cy, uint uFlags);
+}
+"@
+Add-Type -AssemblyName UIAutomationClient
+$root = [System.Windows.Automation.AutomationElement]::RootElement
+$cond = New-Object System.Windows.Automation.PropertyCondition([System.Windows.Automation.AutomationElement]::ProcessIdProperty, $proc.Id)
+$wins = $root.FindAll([System.Windows.Automation.TreeScope]::Children, $cond)
+foreach ($w in $wins) {
+    $r = $w.Current.BoundingRectangle
+    if ($r.Width -gt 200 -and $r.Height -gt 200) {
+        [ZOrderTest]::SetWindowPos([IntPtr]$w.Current.NativeWindowHandle, [IntPtr](-1), 0, 0, 0, 0, 0x0001 -bor 0x0002 -bor 0x0010) | Out-Null
+    }
+}
+Start-Sleep -Milliseconds 500
 
 try {
     if ($proc.HasExited) { throw "DeskOrganizer crashed on Transparent launch! ExitCode=$($proc.ExitCode)" }

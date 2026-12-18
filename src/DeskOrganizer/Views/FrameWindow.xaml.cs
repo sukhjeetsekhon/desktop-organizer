@@ -249,22 +249,22 @@ public sealed partial class FrameWindow : Window
         if (_currentBackdropMode != style.BackdropMode)
         {
             _currentBackdropMode = style.BackdropMode;
-            _win32Helper.SetColorKeyTransparency(false);
-            if (style.BackdropMode == BackdropMode.Transparent)
+            _win32Helper.SetTransparentBehind(false);
+            SystemBackdrop = style.BackdropMode switch
             {
-                SystemBackdrop = new TrueTransparentBackdrop();
-                _win32Helper.SetTransparentBehind(true);
-            }
-            else
-            {
-                _win32Helper.SetTransparentBehind(false);
-                SystemBackdrop = style.BackdropMode switch
-                {
-                    BackdropMode.Acrylic => new DesktopAcrylicBackdrop(),
-                    BackdropMode.Mica => new MicaBackdrop(),
-                    _ => null
-                };
-            }
+                BackdropMode.Acrylic => new DesktopAcrylicBackdrop(),
+                BackdropMode.Mica => new MicaBackdrop(),
+                _ => null
+            };
+        }
+
+        if (style.BackdropMode == BackdropMode.Transparent)
+        {
+            _win32Helper.SetWindowOpacity(Math.Clamp(style.InfillOpacity, 0.15, 1.0));
+        }
+        else
+        {
+            _win32Helper.SetWindowOpacity(1.0);
         }
 
         RootContainer.Background = new SolidColorBrush(Colors.Transparent);
