@@ -152,6 +152,7 @@ public partial class PanelSettingsWindow : Window
         AddHeader("Layout, Labels & Outline");
         AddEnumRow("Icon Arrangement", s.IconArrangement, v => { s.IconArrangement = v; _onItemsChanged(); });
         AddSliderRow("Icon Size", s.IconSize, 24, 96, 2, v => { s.IconSize = v; _onStyleChanged(); });
+        AddSliderRow("Icon Opacity", s.IconOpacity, 0, 1, 0.05, v => { s.IconOpacity = v; _onStyleChanged(); });
         AddSliderRow("Label Font Size", s.FontSize, 9, 18, 0.5, v => { s.FontSize = v; _onStyleChanged(); });
         AddColorRow("Label Color", s.LabelColor, v => { s.LabelColor = v; _onStyleChanged(); });
         AddToggle("Text / Label Outline", s.TextOutlineEnabled, v => { s.TextOutlineEnabled = v; _onStyleChanged(); });

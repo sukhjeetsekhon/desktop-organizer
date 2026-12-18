@@ -496,7 +496,7 @@ public partial class FrameWindow : Window
         {
             Width = iconSz, Height = iconSz, Stretch = Stretch.Uniform,
             Source = _shell.GetIcon(item.Path, (int)Math.Clamp(iconSz * 2, 64, 256)),
-            Opacity = 1.0 // ALWAYS 100% opaque!
+            Opacity = Math.Clamp(_config.Style.IconOpacity, 0.0, 1.0)
         };
         RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
         sp.Children.Add(img);

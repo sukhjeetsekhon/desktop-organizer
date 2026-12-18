@@ -72,6 +72,7 @@ public sealed class PanelStyleConfig
 
     // Layout & Typography
     public double IconSize { get; set; } = 48.0;
+    public double IconOpacity { get; set; } = 1.0;
     public double GridSpacing { get; set; } = 8.0;
     public string LabelColor { get; set; } = "#F5F5F7";
     public string FontFamily { get; set; } = "Segoe UI Variable";
