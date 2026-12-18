@@ -87,6 +87,18 @@ public partial class FrameWindow : Window
         {
             _hwnd = new WindowInteropHelper(this).Handle;
             _winHelper = new WpfWindowHelper(_hwnd) { PinToBottom = !config.BringToFront };
+            _winHelper.HorizontalWheel += delta => Dispatcher.Invoke(() =>
+            {
+                if (TabStripRow.IsMouseOver)
+                {
+                    TabStripScroll.ScrollToHorizontalOffset(TabStripScroll.HorizontalOffset + delta * 0.5);
+                }
+                else
+                {
+                    var target = ItemsScroll.Visibility == Visibility.Visible ? ItemsScroll : FreeformScroll;
+                    target.ScrollToHorizontalOffset(target.HorizontalOffset + delta * 0.5);
+                }
+            });
             if (!string.IsNullOrWhiteSpace(_config.VirtualDesktopId) && Guid.TryParse(_config.VirtualDesktopId, out var vd))
                 _virtualDesktop.MoveWindowToDesktop(_hwnd, vd);
         };

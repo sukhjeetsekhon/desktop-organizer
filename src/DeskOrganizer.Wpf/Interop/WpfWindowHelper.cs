@@ -9,6 +9,7 @@ public sealed class WpfWindowHelper : IDisposable
     private const int WS_EX_TOOLWINDOW = 0x00000080;
     private const int WS_EX_APPWINDOW = 0x00040000;
     private const int WM_WINDOWPOSCHANGING = 0x0046;
+    private const int WM_MOUSEHWHEEL = 0x020E;
     private static readonly IntPtr HWND_BOTTOM = new(1);
     private static readonly IntPtr HWND_TOPMOST = new(-1);
     private static readonly IntPtr HWND_NOTOPMOST = new(-2);
@@ -49,8 +50,18 @@ public sealed class WpfWindowHelper : IDisposable
         else SetWindowPos(_hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
     }
 
+    public event Action<int>? HorizontalWheel;
+
     private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
     {
+        if (msg == WM_MOUSEHWHEEL)
+        {
+            var delta = (short)((wParam.ToInt64() >> 16) & 0xFFFF);
+            HorizontalWheel?.Invoke(delta);
+            handled = true;
+            return IntPtr.Zero;
+        }
+
         if (msg == WM_WINDOWPOSCHANGING && _pinToBottom && lParam != IntPtr.Zero)
         {
             var pos = Marshal.PtrToStructure<WINDOWPOS>(lParam);
