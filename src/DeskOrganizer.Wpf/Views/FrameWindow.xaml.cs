@@ -294,8 +294,80 @@ public partial class FrameWindow : Window
             _config.ActiveTabIndex = Math.Clamp(_config.ActiveTabIndex, 0, _config.Tabs.Count - 1);
             BuildTabs(); RefreshView(); _save();
         };
+        var sortSub = new WpfMenuItem { Header = "Sort Tab" };
+        PopulateSortMenu(sortSub, tab);
+        menu.Items.Add(sortSub);
         menu.Items.Add(rename); menu.Items.Add(del);
         anchor.ContextMenu = menu; menu.IsOpen = true;
+    }
+
+    private void SortBtn_Click(object s, RoutedEventArgs e)
+    {
+        var tab = ActiveTab; if (tab is null) return;
+        var menu = new WpfContextMenu();
+        PopulateSortMenu(menu, tab);
+        SortBtn.ContextMenu = menu;
+        menu.IsOpen = true;
+    }
+
+    private void PopulateSortMenu(ItemsControl container, TabConfig tab)
+    {
+        (string Label, TabSortMode Mode)[] opts =
+        [
+            ("Off (Restore Saved Arrangement)", TabSortMode.None),
+            ("Name (A–Z)", TabSortMode.NameAsc),
+            ("Name (Z–A)", TabSortMode.NameDesc),
+            ("Date Created (Newest First)", TabSortMode.DateCreated),
+            ("Date Modified (Newest First)", TabSortMode.DateModified),
+            ("File Size (Largest First)", TabSortMode.Size),
+            ("File Type", TabSortMode.FileType)
+        ];
+
+        foreach (var (label, mode) in opts)
+        {
+            var mi = new WpfMenuItem
+            {
+                Header = label,
+                IsCheckable = true,
+                IsChecked = tab.SortMode == mode
+            };
+            mi.Click += (_, _) =>
+            {
+                tab.SortMode = mode;
+                _save();
+                RefreshView();
+            };
+            container.Items.Add(mi);
+        }
+    }
+
+    private static List<FrameItem> ApplyTabSort(List<FrameItem> items, TabSortMode mode) => mode switch
+    {
+        TabSortMode.NameAsc => items.OrderByDescending(x => x.IsFolder).ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase).ToList(),
+        TabSortMode.NameDesc => items.OrderByDescending(x => x.IsFolder).ThenByDescending(x => x.DisplayName, StringComparer.OrdinalIgnoreCase).ToList(),
+        TabSortMode.DateCreated => items.OrderByDescending(GetCreatedUtc).ToList(),
+        TabSortMode.DateModified => items.OrderByDescending(GetModifiedUtc).ToList(),
+        TabSortMode.Size => items.OrderByDescending(x => x.IsFolder).ThenByDescending(GetFileSize).ToList(),
+        TabSortMode.FileType => items.OrderByDescending(x => x.IsFolder).ThenBy(x => Path.GetExtension(x.Path), StringComparer.OrdinalIgnoreCase).ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase).ToList(),
+        _ => items
+    };
+
+    private static DateTime GetCreatedUtc(FrameItem item)
+    {
+        try { return File.Exists(item.Path) ? File.GetCreationTimeUtc(item.Path) : Directory.Exists(item.Path) ? Directory.GetCreationTimeUtc(item.Path) : DateTime.MinValue; }
+        catch { return DateTime.MinValue; }
+    }
+
+    private static DateTime GetModifiedUtc(FrameItem item)
+    {
+        try { return File.Exists(item.Path) ? File.GetLastWriteTimeUtc(item.Path) : Directory.Exists(item.Path) ? Directory.GetLastWriteTimeUtc(item.Path) : DateTime.MinValue; }
+        catch { return DateTime.MinValue; }
+    }
+
+    private static long GetFileSize(FrameItem item)
+    {
+        try { return File.Exists(item.Path) ? new FileInfo(item.Path).Length : 0; }
+        catch { return 0; }
     }
 
     private void RefreshView()
@@ -314,7 +386,9 @@ public partial class FrameWindow : Window
         {
             _watcher.Watch(null);
             UpdateBreadcrumb(tab, nav);
-            _currentItems = tab.Items.OrderBy(x => x.SortOrder).ToList();
+            _currentItems = tab.SortMode != TabSortMode.None
+                ? ApplyTabSort(tab.Items.ToList(), tab.SortMode)
+                : tab.Items.OrderBy(x => x.SortOrder).ToList();
             RenderItems(_currentItems, null);
             return;
         }
@@ -340,11 +414,18 @@ public partial class FrameWindow : Window
         }
         catch { }
 
-        items = items.OrderByDescending(x => x.IsFolder).ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase).ToList();
-        if (tab.CustomFolderOrders.TryGetValue(folder, out var order) && order.Count > 0)
+        if (tab.SortMode != TabSortMode.None)
+        {
+            items = ApplyTabSort(items, tab.SortMode);
+        }
+        else if (tab.CustomFolderOrders.TryGetValue(folder, out var order) && order.Count > 0)
         {
             var rank = order.Select((p, i) => (p, i)).ToDictionary(x => x.p, x => x.i, StringComparer.OrdinalIgnoreCase);
             items = items.OrderBy(x => rank.TryGetValue(x.Path, out var r) ? r : int.MaxValue).ThenByDescending(x => x.IsFolder).ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase).ToList();
+        }
+        else
+        {
+            items = items.OrderByDescending(x => x.IsFolder).ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase).ToList();
         }
         _currentItems = items;
         RenderItems(items, null);
@@ -418,7 +499,9 @@ public partial class FrameWindow : Window
     private void RenderItems(List<FrameItem> items, Dictionary<string, string?>? subtitles)
     {
         var s = _config.Style;
-        var isFree = s.IconArrangement != IconArrangementMode.TopLeft;
+        var activeTab = ActiveTab;
+        var isFree = s.IconArrangement != IconArrangementMode.TopLeft &&
+                     (activeTab?.SortMode ?? TabSortMode.None) == TabSortMode.None;
         ItemsScroll.Visibility = isFree ? Visibility.Collapsed : Visibility.Visible;
         FreeformScroll.Visibility = isFree ? Visibility.Visible : Visibility.Collapsed;
 

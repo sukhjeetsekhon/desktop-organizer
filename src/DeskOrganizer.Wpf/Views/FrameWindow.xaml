@@ -68,6 +68,9 @@
                     </Grid>
 
                     <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center" Margin="0,0,6,0">
+                        <Button x:Name="SortBtn" Style="{StaticResource FlatIconBtn}" Click="SortBtn_Click" ToolTip="Sort Active Tab" Padding="7,5">
+                            <TextBlock Text="&#xE8CB;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="#E2E8F0" />
+                        </Button>
                         <Button x:Name="SearchBtn" Style="{StaticResource FlatIconBtn}" Click="SearchBtn_Click" ToolTip="Search Panel &amp; Subfolders" Padding="7,5">
                             <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="12" Foreground="#E2E8F0" />
                         </Button>
