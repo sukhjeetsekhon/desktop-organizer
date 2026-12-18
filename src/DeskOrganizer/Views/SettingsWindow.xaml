@@ -22,7 +22,7 @@
                         <ColumnDefinition Width="86" />
                     </Grid.ColumnDefinitions>
                     <Slider x:Name="SnapThresholdSlider" Grid.Column="0" Header="Snap Threshold (px)" StepFrequency="1" ValueChanged="SnapSlider_Changed" />
-                    <NumberBox x:Name="SnapThresholdBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="1" SpinButtonPlacementMode="Compact" ValueChanged="SnapNumberBox_Changed" />
+                    <NumberBox x:Name="SnapThresholdBox" Grid.Column="1" VerticalAlignment="Bottom" SpinButtonPlacementMode="Hidden" ValueChanged="SnapNumberBox_Changed" />
                 </Grid>
             </StackPanel>
 

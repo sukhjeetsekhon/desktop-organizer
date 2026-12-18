@@ -72,6 +72,7 @@ public sealed partial class FrameWindow : Window
     private bool _isSettingsFlyoutOpen;
     private bool _isInternalDrag;
     private BackdropMode? _currentBackdropMode;
+    private bool _usingColorKey;
     private Flyout? _settingsFlyout;
     private PanelSettingsFlyout? _panelSettingsControl;
     private CancellationTokenSource? _previewCts;
@@ -231,28 +232,33 @@ public sealed partial class FrameWindow : Window
             _shadowVisual.Size = new Vector2((float)PanelBorder.ActualWidth, (float)PanelBorder.ActualHeight);
         }
 
-        if (_currentBackdropMode != style.BackdropMode)
+        var useColorKey = style.BackdropMode == BackdropMode.Transparent && style.InfillOpacity <= 0.01;
+        if (_currentBackdropMode != style.BackdropMode || _usingColorKey != useColorKey)
         {
             _currentBackdropMode = style.BackdropMode;
-            _win32Helper.SetTransparentBehind(style.BackdropMode == BackdropMode.Transparent);
+            _usingColorKey = useColorKey;
+            _win32Helper.SetTransparentBehind(false);
+            _win32Helper.SetColorKeyTransparency(useColorKey, 1, 2, 3);
             SystemBackdrop = style.BackdropMode switch
             {
                 BackdropMode.Acrylic => new DesktopAcrylicBackdrop(),
                 BackdropMode.Mica => new MicaBackdrop(),
-                BackdropMode.Transparent => new TransparentBackdrop(),
+                BackdropMode.Transparent => useColorKey ? null : new ThinClearBackdrop(),
                 _ => null
             };
         }
 
         TitleText.Foreground = new SolidColorBrush(ParseColor(style.TitleColor, 1.0));
         TabStripRow.Background = new SolidColorBrush(ParseColor(style.TabStripColor, style.TabStripOpacity));
-        PanelBorder.Background = new SolidColorBrush(ParseColor(style.InfillColor, style.InfillOpacity));
+        PanelBorder.Background = useColorKey
+            ? new SolidColorBrush(Color.FromArgb(255, 1, 2, 3))
+            : new SolidColorBrush(ParseColor(style.InfillColor, style.InfillOpacity));
         HeaderBar.Background = new SolidColorBrush(ParseColor(style.HeaderColor, style.HeaderOpacity));
         PanelBorder.BorderBrush = new SolidColorBrush(ParseColor(style.BorderColor, 1.0));
         PanelBorder.BorderThickness = new Thickness(style.BorderThickness);
         PanelBorder.CornerRadius = new CornerRadius(style.CornerRadius);
         BackgroundImageClip.CornerRadius = new CornerRadius(style.CornerRadius);
-        BuildTabs();
+        UpdateTabButtonStyles();
 
         var labelBrush = new SolidColorBrush(ParseColor(style.LabelColor, 1.0));
         var safeFontSize = Math.Max(6.0, style.FontSize);
@@ -409,6 +415,23 @@ public sealed partial class FrameWindow : Window
         if (_config.Tabs.Count == 0) return null;
         var idx = Math.Clamp(_config.ActiveTabIndex, 0, _config.Tabs.Count - 1);
         return _config.Tabs[idx];
+    }
+
+    private void UpdateTabButtonStyles()
+    {
+        var activeTabColor = ParseColor(_config.Style.ActiveTabColor, 0.35);
+        var tabTextColor = ParseColor(_config.Style.TabTextColor, 1.0);
+        var inactiveTextColor = Color.FromArgb(190, tabTextColor.R, tabTextColor.G, tabTextColor.B);
+
+        for (var i = 0; i < TabStripPanel.Children.Count; i++)
+        {
+            if (TabStripPanel.Children[i] is Button btn)
+            {
+                var isActive = i == _config.ActiveTabIndex;
+                btn.Foreground = new SolidColorBrush(isActive ? tabTextColor : inactiveTextColor);
+                btn.Background = new SolidColorBrush(isActive ? activeTabColor : Colors.Transparent);
+            }
+        }
     }
 
     private void BuildTabs()

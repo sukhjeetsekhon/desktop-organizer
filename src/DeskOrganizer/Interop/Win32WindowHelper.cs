@@ -13,7 +13,9 @@ public sealed class Win32WindowHelper : IDisposable
     private const int GWL_EXSTYLE = -20;
     private const long WS_CAPTION = 0x00C00000;
     private const int WS_EX_TOOLWINDOW = 0x00000080;
+    private const int WS_EX_LAYERED = 0x00080000;
     private const int WS_EX_APPWINDOW = 0x00040000;
+    private const uint LWA_COLORKEY = 0x00000001;
 
     private const uint WM_DESTROY = 0x0002;
     private const uint WM_WINDOWPOSCHANGING = 0x0046;
@@ -59,6 +61,24 @@ public sealed class Win32WindowHelper : IDisposable
             {
                 SetWindowPos(_hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
             }
+        }
+    }
+
+    public void SetColorKeyTransparency(bool enabled, byte r = 1, byte g = 2, byte b = 3)
+    {
+        var exStyle = GetWindowLongPtr(_hwnd, GWL_EXSTYLE).ToInt64();
+        if (enabled)
+        {
+            if ((exStyle & WS_EX_LAYERED) == 0)
+            {
+                SetWindowLongPtr(_hwnd, GWL_EXSTYLE, new IntPtr(exStyle | WS_EX_LAYERED));
+            }
+            uint colorRef = (uint)(r | (g << 8) | (b << 16));
+            SetLayeredWindowAttributes(_hwnd, colorRef, 255, LWA_COLORKEY);
+        }
+        else if ((exStyle & WS_EX_LAYERED) != 0)
+        {
+            SetWindowLongPtr(_hwnd, GWL_EXSTYLE, new IntPtr(exStyle & ~WS_EX_LAYERED));
         }
     }
 
@@ -214,6 +234,10 @@ public sealed class Win32WindowHelper : IDisposable
 
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
     private static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
+
+    [DllImport("user32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SetLayeredWindowAttributes(IntPtr hwnd, uint crKey, byte bAlpha, uint dwFlags);
 
     [DllImport("user32.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]

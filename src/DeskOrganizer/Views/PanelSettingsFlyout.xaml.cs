@@ -259,7 +259,12 @@ public sealed partial class PanelSettingsFlyout : UserControl
             }
         };
 
-        var flyout = new Flyout { Content = picker };
+        var flyout = new Flyout
+        {
+            Content = picker,
+            ShouldConstrainToRootBounds = false,
+            Placement = FlyoutPlacementMode.RightEdgeAlignedTop
+        };
         flyout.ShowAt(btn);
     }
 
@@ -284,8 +289,12 @@ public sealed partial class PanelSettingsFlyout : UserControl
 
     private void StyleNumberBox_Changed(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
-        if (_isLoading || double.IsNaN(args.NewValue)) return;
+        if (_isLoading) return;
         _isLoading = true;
+        if (double.IsNaN(args.NewValue))
+        {
+            sender.Value = sender.Minimum;
+        }
         InfillOpacitySlider.Value = Math.Clamp(InfillOpacityBox.Value, 0, 1);
         HeaderOpacitySlider.Value = Math.Clamp(HeaderOpacityBox.Value, 0, 1);
         TabStripOpacitySlider.Value = Math.Clamp(TabStripOpacityBox.Value, 0, 1);

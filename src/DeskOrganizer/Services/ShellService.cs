@@ -159,7 +159,22 @@ public sealed class ShellService : IDisposable
         {
             const int SIIGBF_RESIZETOFIT = 0x00;
             const int SIIGBF_BIGGERSIZEOK = 0x01;
-            var hr = factory.GetImage(new SIZE(size, size), SIIGBF_RESIZETOFIT | SIIGBF_BIGGERSIZEOK, out hBitmap);
+            const int SIIGBF_ICONONLY = 0x04;
+            const int SIIGBF_SCALEUP = 0x100;
+
+            var ext = Path.GetExtension(path).ToLowerInvariant();
+            var isMediaThumbnail = ext is ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" or ".webp"
+                or ".mp4" or ".mkv" or ".mov" or ".avi" or ".wmv" or ".pdf";
+
+            var flags = isMediaThumbnail
+                ? SIIGBF_RESIZETOFIT | SIIGBF_BIGGERSIZEOK
+                : SIIGBF_RESIZETOFIT | SIIGBF_ICONONLY | SIIGBF_SCALEUP;
+
+            var hr = factory.GetImage(new SIZE(size, size), flags, out hBitmap);
+            if ((hr != 0 || hBitmap == IntPtr.Zero) && !isMediaThumbnail)
+            {
+                hr = factory.GetImage(new SIZE(size, size), SIIGBF_RESIZETOFIT | SIIGBF_BIGGERSIZEOK, out hBitmap);
+            }
             if (hr != 0 || hBitmap == IntPtr.Zero)
                 return null;
 

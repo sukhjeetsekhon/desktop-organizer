@@ -90,8 +90,12 @@ public sealed partial class SettingsWindow : Window
 
     private void SnapNumberBox_Changed(NumberBox sender, NumberBoxValueChangedEventArgs args)
     {
-        if (_isLoading || double.IsNaN(args.NewValue)) return;
+        if (_isLoading) return;
         _isLoading = true;
+        if (double.IsNaN(args.NewValue))
+        {
+            sender.Value = sender.Minimum;
+        }
         var clamped = Math.Clamp(SnapThresholdBox.Value, 4, 24);
         SnapThresholdSlider.Value = clamped;
         _isLoading = false;

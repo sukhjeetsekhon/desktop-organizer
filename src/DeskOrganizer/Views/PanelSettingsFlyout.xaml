@@ -78,10 +78,10 @@
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="82" />
+                        <ColumnDefinition Width="76" />
                     </Grid.ColumnDefinitions>
                     <Slider x:Name="InfillOpacitySlider" Grid.Column="0" Header="Infill Opacity" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
-                    <NumberBox x:Name="InfillOpacityBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="0.05" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                    <NumberBox x:Name="InfillOpacityBox" Grid.Column="1" VerticalAlignment="Bottom" SpinButtonPlacementMode="Hidden" ValueChanged="StyleNumberBox_Changed" />
                 </Grid>
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
@@ -94,10 +94,10 @@
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="82" />
+                        <ColumnDefinition Width="76" />
                     </Grid.ColumnDefinitions>
                     <Slider x:Name="HeaderOpacitySlider" Grid.Column="0" Header="Header Opacity" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
-                    <NumberBox x:Name="HeaderOpacityBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="0.05" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                    <NumberBox x:Name="HeaderOpacityBox" Grid.Column="1" VerticalAlignment="Bottom" SpinButtonPlacementMode="Hidden" ValueChanged="StyleNumberBox_Changed" />
                 </Grid>
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
@@ -125,10 +125,10 @@
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="82" />
+                        <ColumnDefinition Width="76" />
                     </Grid.ColumnDefinitions>
                     <Slider x:Name="TabStripOpacitySlider" Grid.Column="0" Header="Tab Strip Opacity" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
-                    <NumberBox x:Name="TabStripOpacityBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="0.05" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                    <NumberBox x:Name="TabStripOpacityBox" Grid.Column="1" VerticalAlignment="Bottom" SpinButtonPlacementMode="Hidden" ValueChanged="StyleNumberBox_Changed" />
                 </Grid>
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
@@ -170,10 +170,10 @@
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="82" />
+                        <ColumnDefinition Width="76" />
                     </Grid.ColumnDefinitions>
                     <Slider x:Name="ImageOpacitySlider" Grid.Column="0" Header="Image Opacity" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
-                    <NumberBox x:Name="ImageOpacityBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="0.05" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                    <NumberBox x:Name="ImageOpacityBox" Grid.Column="1" VerticalAlignment="Bottom" SpinButtonPlacementMode="Hidden" ValueChanged="StyleNumberBox_Changed" />
                 </Grid>
             </StackPanel>
 
@@ -193,18 +193,18 @@
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="82" />
+                        <ColumnDefinition Width="76" />
                     </Grid.ColumnDefinitions>
                     <Slider x:Name="BorderThicknessSlider" Grid.Column="0" Header="Border Thickness" StepFrequency="0.5" ValueChanged="StyleSlider_Changed" />
-                    <NumberBox x:Name="BorderThicknessBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="0.5" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                    <NumberBox x:Name="BorderThicknessBox" Grid.Column="1" VerticalAlignment="Bottom" SpinButtonPlacementMode="Hidden" ValueChanged="StyleNumberBox_Changed" />
                 </Grid>
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="82" />
+                        <ColumnDefinition Width="76" />
                     </Grid.ColumnDefinitions>
                     <Slider x:Name="CornerRadiusSlider" Grid.Column="0" Header="Corner Radius" StepFrequency="1" ValueChanged="StyleSlider_Changed" />
-                    <NumberBox x:Name="CornerRadiusBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="1" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                    <NumberBox x:Name="CornerRadiusBox" Grid.Column="1" VerticalAlignment="Bottom" SpinButtonPlacementMode="Hidden" ValueChanged="StyleNumberBox_Changed" />
                 </Grid>
             </StackPanel>
 
@@ -225,26 +225,26 @@
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="82" />
+                        <ColumnDefinition Width="76" />
                     </Grid.ColumnDefinitions>
                     <Slider x:Name="ShadowOpacitySlider" Grid.Column="0" Header="Shadow Opacity" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
-                    <NumberBox x:Name="ShadowOpacityBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="0.05" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                    <NumberBox x:Name="ShadowOpacityBox" Grid.Column="1" VerticalAlignment="Bottom" SpinButtonPlacementMode="Hidden" ValueChanged="StyleNumberBox_Changed" />
                 </Grid>
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="82" />
+                        <ColumnDefinition Width="76" />
                     </Grid.ColumnDefinitions>
                     <Slider x:Name="ShadowBlurSlider" Grid.Column="0" Header="Shadow Blur Radius" StepFrequency="1" ValueChanged="StyleSlider_Changed" />
-                    <NumberBox x:Name="ShadowBlurBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="1" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                    <NumberBox x:Name="ShadowBlurBox" Grid.Column="1" VerticalAlignment="Bottom" SpinButtonPlacementMode="Hidden" ValueChanged="StyleNumberBox_Changed" />
                 </Grid>
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="82" />
+                        <ColumnDefinition Width="76" />
                     </Grid.ColumnDefinitions>
                     <Slider x:Name="ShadowOffsetYSlider" Grid.Column="0" Header="Shadow Vertical Offset" StepFrequency="1" ValueChanged="StyleSlider_Changed" />
-                    <NumberBox x:Name="ShadowOffsetYBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="1" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                    <NumberBox x:Name="ShadowOffsetYBox" Grid.Column="1" VerticalAlignment="Bottom" SpinButtonPlacementMode="Hidden" ValueChanged="StyleNumberBox_Changed" />
                 </Grid>
             </StackPanel>
 
@@ -256,18 +256,18 @@
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="82" />
+                        <ColumnDefinition Width="76" />
                     </Grid.ColumnDefinitions>
                     <Slider x:Name="IconSizeSlider" Grid.Column="0" Header="Icon Size" StepFrequency="2" ValueChanged="StyleSlider_Changed" />
-                    <NumberBox x:Name="IconSizeBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="2" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                    <NumberBox x:Name="IconSizeBox" Grid.Column="1" VerticalAlignment="Bottom" SpinButtonPlacementMode="Hidden" ValueChanged="StyleNumberBox_Changed" />
                 </Grid>
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="82" />
+                        <ColumnDefinition Width="76" />
                     </Grid.ColumnDefinitions>
                     <Slider x:Name="FontSizeSlider" Grid.Column="0" Header="Label Font Size" StepFrequency="0.5" ValueChanged="StyleSlider_Changed" />
-                    <NumberBox x:Name="FontSizeBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="0.5" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                    <NumberBox x:Name="FontSizeBox" Grid.Column="1" VerticalAlignment="Bottom" SpinButtonPlacementMode="Hidden" ValueChanged="StyleNumberBox_Changed" />
                 </Grid>
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
