@@ -133,6 +133,8 @@ public partial class FrameWindow : Window
         PanelBorder.BorderBrush = new SolidColorBrush(ParseColor(s.BorderColor, 1));
         PanelBorder.BorderThickness = new Thickness(s.BorderThickness);
         PanelBorder.CornerRadius = new CornerRadius(s.CornerRadius);
+        ShadowLayer.CornerRadius = new CornerRadius(s.CornerRadius);
+        ShadowLayer.Visibility = s.ShadowEnabled ? Visibility.Visible : Visibility.Collapsed;
 
         PanelShadow.Color = ParseColor(s.ShadowColor, 1);
         PanelShadow.Opacity = s.ShadowEnabled ? Math.Clamp(s.ShadowOpacity, 0, 1) : 0;
@@ -219,11 +221,11 @@ public partial class FrameWindow : Window
             var btn = new WpfButton
             {
                 Content = tab.Title,
+                Style = (Style)System.Windows.Application.Current.Resources["FlatIconBtn"],
                 FontSize = 12,
                 Padding = new Thickness(10, 3, 10, 3),
                 Margin = new Thickness(0, 0, 4, 0),
                 BorderThickness = new Thickness(0),
-                Cursor = System.Windows.Input.Cursors.Hand,
                 AllowDrop = true
             };
             btn.Click += (_, _) =>
@@ -388,10 +390,12 @@ public partial class FrameWindow : Window
     {
         var b = new WpfButton
         {
-            Content = label, FontSize = 11.5, Padding = new Thickness(5, 1, 5, 1),
+            Content = label,
+            Style = (Style)System.Windows.Application.Current.Resources["FlatIconBtn"],
+            FontSize = 11.5, Padding = new Thickness(5, 1, 5, 1),
             Background = new SolidColorBrush(Colors.Transparent), BorderThickness = new Thickness(0),
             Foreground = new SolidColorBrush(current ? Colors.White : MediaColor.FromArgb(210, 226, 232, 240)),
-            IsEnabled = !current, AllowDrop = !current, Cursor = System.Windows.Input.Cursors.Hand
+            IsEnabled = !current, AllowDrop = !current
         };
         if (!current)
         {
@@ -671,6 +675,7 @@ public partial class FrameWindow : Window
         else if (ext is ".mp4" or ".mkv" or ".webm" or ".mov" or ".avi" or ".wmv")
         {
             PreviewMedia.Source = new Uri(item.Path); PreviewMedia.Visibility = Visibility.Visible; PreviewPane.Visibility = Visibility.Visible;
+            PreviewMedia.Play();
         }
         else if (ext is ".txt" or ".md" or ".json" or ".xml" or ".cs" or ".xaml" or ".py" or ".js" or ".ts" or ".html" or ".css" or ".log" or ".yaml" or ".yml" or ".ini" or ".ps1" or ".bat" or ".csv")
         {
@@ -684,7 +689,12 @@ public partial class FrameWindow : Window
         else HidePreview();
     }
 
-    private void HidePreview() { _mesh3d = null; PreviewMedia.Stop(); PreviewPane.Visibility = Visibility.Collapsed; }
+    private void HidePreview()
+    {
+        _mesh3d = null;
+        try { PreviewMedia.Stop(); } catch { }
+        PreviewPane.Visibility = Visibility.Collapsed;
+    }
     private void ClosePreview_Click(object s, RoutedEventArgs e) => HidePreview();
 
     private void Preview3D_Down(object s, MouseButtonEventArgs e) { if (_mesh3d is null) return; _orbiting = true; _orbitPt = e.GetPosition(PreviewImage); PreviewImage.CaptureMouse(); }

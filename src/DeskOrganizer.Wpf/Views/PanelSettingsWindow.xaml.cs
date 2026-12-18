@@ -261,7 +261,7 @@ public partial class PanelSettingsWindow : Window
 
     private static WpfButton MakeBtn(string text, Action click)
     {
-        var b = new WpfButton { Content = text, Padding = new Thickness(10, 4, 10, 4), Background = new SolidColorBrush(MediaColor.FromRgb(50, 50, 60)), Foreground = Brushes.White, BorderBrush = new SolidColorBrush(MediaColor.FromArgb(60, 255, 255, 255)), Cursor = System.Windows.Input.Cursors.Hand };
+        var b = new WpfButton { Content = text, Style = (Style)System.Windows.Application.Current.Resources["DarkBtn"] };
         b.Click += (_, _) => click();
         return b;
     }
