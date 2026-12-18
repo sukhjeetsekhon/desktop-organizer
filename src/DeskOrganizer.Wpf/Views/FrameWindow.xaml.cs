@@ -957,6 +957,12 @@ public partial class FrameWindow : Window
         else if (Keyboard.Modifiers.HasFlag(ModifierKeys.Alt) && e.SystemKey == Key.Right) { GoForward(); e.Handled = true; }
     }
 
+    private void TabStripScroll_PreviewMouseWheel(object s, MouseWheelEventArgs e)
+    {
+        TabStripScroll.ScrollToHorizontalOffset(TabStripScroll.HorizontalOffset - e.Delta * 0.5);
+        e.Handled = true;
+    }
+
     private void ContentHost_PreviewMouseWheel(object s, MouseWheelEventArgs e)
     {
         if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
@@ -966,11 +972,26 @@ public partial class FrameWindow : Window
             return;
         }
 
-        // Ensure scrolling always works over tiles in both Flow and Freeform/SnapToGrid modes
+        // Shift + MouseWheel scrolls horizontally; normal wheel scrolls vertically
         var target = ItemsScroll.Visibility == Visibility.Visible ? ItemsScroll : FreeformScroll;
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Shift))
+        {
+            if (target.ScrollableWidth > 0)
+            {
+                target.ScrollToHorizontalOffset(target.HorizontalOffset - e.Delta * 0.5);
+                e.Handled = true;
+            }
+            return;
+        }
+
         if (target.ScrollableHeight > 0)
         {
             target.ScrollToVerticalOffset(target.VerticalOffset - e.Delta * 0.5);
+            e.Handled = true;
+        }
+        else if (target.ScrollableWidth > 0)
+        {
+            target.ScrollToHorizontalOffset(target.HorizontalOffset - e.Delta * 0.5);
             e.Handled = true;
         }
     }

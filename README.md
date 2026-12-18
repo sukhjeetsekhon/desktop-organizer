@@ -20,6 +20,18 @@ A lightweight, highly customizable Windows desktop organizer inspired by **DeskF
 dotnet run --project src\DeskOrganizer.Wpf\DeskOrganizer.Wpf.csproj
 ```
 
+## Create / Update Desktop Shortcut
+Double-click or run [create_desktop_shortcut.bat](create_desktop_shortcut.bat) to build the latest WPF version and automatically create/update `DeskOrganizer.lnk` on your Desktop (works with both local and OneDrive-synced Desktops):
+```powershell
+.\create_desktop_shortcut.bat
+```
+
+### Scrolling Shortcuts
+- **Mouse Wheel:** Scroll vertically (automatically scrolls horizontally if content only overflows horizontally).
+- **Shift + Mouse Wheel:** Scroll horizontally in the panel (including Freeform / Snap-to-Grid modes).
+- **Tab Strip Mouse Wheel:** Scroll horizontally through tabs.
+- **Ctrl + Mouse Wheel:** Resize icons live.
+
 ## Run Automated Tests
 ```powershell
 dotnet run --project tests\DeskOrganizer.Tests\DeskOrganizer.Tests.csproj --no-restore -p:Platform=x64

@@ -95,7 +95,7 @@
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
                     </Grid.ColumnDefinitions>
-                    <ScrollViewer Grid.Column="0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Margin="6,3,0,3">
+                    <ScrollViewer x:Name="TabStripScroll" Grid.Column="0" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled" Margin="6,3,0,3" PreviewMouseWheel="TabStripScroll_PreviewMouseWheel">
                         <StackPanel x:Name="TabStripPanel" Orientation="Horizontal" VerticalAlignment="Center" />
                     </ScrollViewer>
                     <Button x:Name="AddTabBtn" Style="{StaticResource FlatIconBtn}" Grid.Column="1" Click="AddTabBtn_Click" ToolTip="Add Tab" Padding="8,4" Margin="2,0,4,0">
