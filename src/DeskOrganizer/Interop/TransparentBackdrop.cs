@@ -17,7 +17,10 @@ public sealed class ThinClearBackdrop : SystemBackdrop
 
     protected override void OnTargetConnected(ICompositionSupportsSystemBackdrop connectedTarget, XamlRoot xamlRoot)
     {
-        _config = GetDefaultSystemBackdropConfiguration(connectedTarget, xamlRoot);
+        _config = GetDefaultSystemBackdropConfiguration(connectedTarget, xamlRoot)
+                  ?? new SystemBackdropConfiguration { IsInputActive = true };
+        _config.IsInputActive = true;
+
         _controller = new DesktopAcrylicController
         {
             Kind = DesktopAcrylicKind.Thin,

@@ -150,6 +150,17 @@ public sealed class ShellService : IDisposable
 
     private static RawBgraImage? ExtractShellImage(string path, int size)
     {
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        var isMediaThumbnail = ext is ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" or ".webp"
+            or ".mp4" or ".mkv" or ".mov" or ".avi" or ".wmv" or ".pdf";
+
+        if (!isMediaThumbnail)
+        {
+            var fromImageList = ExtractSystemIconViaImageList(path);
+            if (fromImageList is not null)
+                return fromImageList;
+        }
+
         var iid = typeof(IShellItemImageFactory).GUID;
         if (SHCreateItemFromParsingName(path, IntPtr.Zero, ref iid, out var factory) != 0 || factory is null)
             return null;
@@ -161,10 +172,6 @@ public sealed class ShellService : IDisposable
             const int SIIGBF_BIGGERSIZEOK = 0x01;
             const int SIIGBF_ICONONLY = 0x04;
             const int SIIGBF_SCALEUP = 0x100;
-
-            var ext = Path.GetExtension(path).ToLowerInvariant();
-            var isMediaThumbnail = ext is ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" or ".webp"
-                or ".mp4" or ".mkv" or ".mov" or ".avi" or ".wmv" or ".pdf";
 
             var flags = isMediaThumbnail
                 ? SIIGBF_RESIZETOFIT | SIIGBF_BIGGERSIZEOK
@@ -185,6 +192,75 @@ public sealed class ShellService : IDisposable
             if (hBitmap != IntPtr.Zero) DeleteObject(hBitmap);
             Marshal.ReleaseComObject(factory);
         }
+    }
+
+    private static RawBgraImage? ExtractSystemIconViaImageList(string path)
+    {
+        const uint SHGFI_SYSICONINDEX = 0x00004000;
+        const int SHIL_EXTRALARGE = 0x2; // 48x48
+        const int SHIL_JUMBO = 0x4;      // 256x256
+        const int ILD_TRANSPARENT = 0x1;
+
+        var shfi = new SHFILEINFO();
+        var res = SHGetFileInfo(path, 0, ref shfi, (uint)Marshal.SizeOf<SHFILEINFO>(), SHGFI_SYSICONINDEX);
+        if (res == IntPtr.Zero) return null;
+
+        var jumbo = GetIconFromSystemImageList(shfi.iIcon, SHIL_JUMBO, ILD_TRANSPARENT);
+        if (jumbo is not null && !IsMostlyTransparentPadding(jumbo.Value))
+        {
+            return jumbo;
+        }
+
+        var xl = GetIconFromSystemImageList(shfi.iIcon, SHIL_EXTRALARGE, ILD_TRANSPARENT);
+        return xl ?? jumbo;
+    }
+
+    private static RawBgraImage? GetIconFromSystemImageList(int iconIndex, int imageListType, int flags)
+    {
+        var iid = new Guid("46EB5926-582E-4017-9FDF-E8998DAA0950"); // IID_IImageList
+        if (SHGetImageList(imageListType, ref iid, out var imageList) != 0 || imageList is null)
+            return null;
+
+        IntPtr hIcon = IntPtr.Zero;
+        try
+        {
+            if (imageList.GetIcon(iconIndex, flags, out hIcon) != 0 || hIcon == IntPtr.Zero)
+                return null;
+
+            if (!GetIconInfo(hIcon, out var iconInfo))
+                return null;
+
+            try
+            {
+                return iconInfo.hbmColor != IntPtr.Zero ? HBitmapToBgra(iconInfo.hbmColor) : null;
+            }
+            finally
+            {
+                if (iconInfo.hbmColor != IntPtr.Zero) DeleteObject(iconInfo.hbmColor);
+                if (iconInfo.hbmMask != IntPtr.Zero) DeleteObject(iconInfo.hbmMask);
+            }
+        }
+        finally
+        {
+            if (hIcon != IntPtr.Zero) DestroyIcon(hIcon);
+            Marshal.ReleaseComObject(imageList);
+        }
+    }
+
+    private static bool IsMostlyTransparentPadding(RawBgraImage img)
+    {
+        // Windows puts small 48x48 icons in the top-left of a 256x256 SHIL_JUMBO slot.
+        // If the right and bottom halves are completely transparent, prefer SHIL_EXTRALARGE (48x48).
+        var stride = img.Width * 4;
+        for (var y = img.Height / 2; y < img.Height; y += 4)
+        {
+            for (var x = img.Width / 2; x < img.Width; x += 4)
+            {
+                if (img.Pixels[y * stride + x * 4 + 3] > 10)
+                    return false;
+            }
+        }
+        return true;
     }
 
     private static RawBgraImage? HBitmapToBgra(IntPtr hBitmap)
@@ -339,6 +415,58 @@ public sealed class ShellService : IDisposable
         void InvokeCommand(ref CMINVOKECOMMANDINFOEX pici);
         void GetCommandString(UIntPtr idCmd, uint uType, IntPtr pReserved, IntPtr pszName, uint cchMax);
     }
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct SHFILEINFO
+    {
+        public IntPtr hIcon;
+        public int iIcon;
+        public uint dwAttributes;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)]
+        public string szDisplayName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)]
+        public string szTypeName;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct ICONINFO
+    {
+        public bool fIcon;
+        public int xHotspot;
+        public int yHotspot;
+        public IntPtr hbmMask;
+        public IntPtr hbmColor;
+    }
+
+    [ComImport]
+    [InterfaceType(ComInterfaceType.InterfaceIsIUnknown)]
+    [Guid("46EB5926-582E-4017-9FDF-E8998DAA0950")]
+    private interface IImageList
+    {
+        int Add(IntPtr hbmImage, IntPtr hbmMask, out int pi);
+        int ReplaceIcon(int i, IntPtr hicon, out int pi);
+        int SetOverlayImage(int iImage, int iOverlay);
+        int Replace(int i, IntPtr hbmImage, IntPtr hbmMask);
+        int AddMasked(IntPtr hbmImage, uint crMask, out int pi);
+        int Draw(IntPtr pimldp);
+        int Remove(int i);
+        [PreserveSig]
+        int GetIcon(int i, int flags, out IntPtr picon);
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr SHGetFileInfo(string pszPath, uint dwFileAttributes, ref SHFILEINFO psfi, uint cbFileInfo, uint uFlags);
+
+    [DllImport("shell32.dll")]
+    private static extern int SHGetImageList(int iImageList, ref Guid riid, out IImageList? ppv);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool GetIconInfo(IntPtr hIcon, out ICONINFO piconinfo);
+
+    [DllImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DestroyIcon(IntPtr hIcon);
 
     [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
     private static extern int SHCreateItemFromParsingName(string pszPath, IntPtr pbc, ref Guid riid, out IShellItemImageFactory? ppv);

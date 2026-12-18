@@ -19,10 +19,10 @@
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="86" />
+                        <ColumnDefinition Width="120" />
                     </Grid.ColumnDefinitions>
                     <Slider x:Name="SnapThresholdSlider" Grid.Column="0" Header="Snap Threshold (px)" StepFrequency="1" ValueChanged="SnapSlider_Changed" />
-                    <NumberBox x:Name="SnapThresholdBox" Grid.Column="1" VerticalAlignment="Bottom" SpinButtonPlacementMode="Hidden" ValueChanged="SnapNumberBox_Changed" />
+                    <NumberBox x:Name="SnapThresholdBox" Grid.Column="1" VerticalAlignment="Bottom" SpinButtonPlacementMode="Inline" SmallChange="1" ValueChanged="SnapNumberBox_Changed" />
                 </Grid>
             </StackPanel>
 

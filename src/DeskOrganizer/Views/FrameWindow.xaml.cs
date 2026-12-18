@@ -248,10 +248,12 @@ public sealed partial class FrameWindow : Window
             };
         }
 
+        var colorKeyBrush = new SolidColorBrush(Color.FromArgb(255, 1, 2, 3));
+        RootContainer.Background = useColorKey ? colorKeyBrush : new SolidColorBrush(Colors.Transparent);
         TitleText.Foreground = new SolidColorBrush(ParseColor(style.TitleColor, 1.0));
         TabStripRow.Background = new SolidColorBrush(ParseColor(style.TabStripColor, style.TabStripOpacity));
         PanelBorder.Background = useColorKey
-            ? new SolidColorBrush(Color.FromArgb(255, 1, 2, 3))
+            ? colorKeyBrush
             : new SolidColorBrush(ParseColor(style.InfillColor, style.InfillOpacity));
         HeaderBar.Background = new SolidColorBrush(ParseColor(style.HeaderColor, style.HeaderOpacity));
         PanelBorder.BorderBrush = new SolidColorBrush(ParseColor(style.BorderColor, 1.0));
@@ -334,13 +336,18 @@ public sealed partial class FrameWindow : Window
         var current = nav.CurrentPath;
         if (string.Equals(current, targetPath, StringComparison.OrdinalIgnoreCase)) return;
 
+        if (string.IsNullOrWhiteSpace(targetPath) && !_config.KeepForwardHistoryAtRoot)
+        {
+            nav.BackStack.Clear();
+            nav.ForwardStack.Clear();
+            nav.CurrentPath = null;
+            LoadActiveTabItems();
+            return;
+        }
+
         nav.BackStack.Push(current);
         nav.ForwardStack.Clear();
         nav.CurrentPath = targetPath;
-        if (string.IsNullOrWhiteSpace(targetPath) && !_config.KeepForwardHistoryAtRoot)
-        {
-            nav.ForwardStack.Clear();
-        }
         LoadActiveTabItems();
     }
 
@@ -355,6 +362,7 @@ public sealed partial class FrameWindow : Window
         var next = nav.BackStack.Pop();
         if (string.IsNullOrWhiteSpace(next) && !_config.KeepForwardHistoryAtRoot)
         {
+            nav.BackStack.Clear();
             nav.ForwardStack.Clear();
         }
         else
@@ -1009,7 +1017,15 @@ public sealed partial class FrameWindow : Window
         var tab = GetActiveTab();
         if (tab is null) return;
 
-        var items = await e.DataView.GetStorageItemsAsync();
+        IReadOnlyList<IStorageItem> items;
+        try
+        {
+            items = await e.DataView.GetStorageItemsAsync();
+        }
+        catch (COMException)
+        {
+            return;
+        }
         var nav = GetNavState(tab);
         if (await _dragDropService.DropIntoTabAsync(tab, nav.CurrentPath, items))
         {
