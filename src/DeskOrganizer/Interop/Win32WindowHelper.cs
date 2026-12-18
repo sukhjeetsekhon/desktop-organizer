@@ -62,6 +62,32 @@ public sealed class Win32WindowHelper : IDisposable
         }
     }
 
+    public void SetTransparentBehind(bool enabled)
+    {
+        if (enabled)
+        {
+            var rgn = CreateRectRgn(-2, -2, -1, -1);
+            var bb = new DWM_BLURBEHIND
+            {
+                dwFlags = 0x00000001 | 0x00000002, // DWM_BB_ENABLE | DWM_BB_BLURREGION
+                fEnable = true,
+                hRgnBlur = rgn
+            };
+            DwmEnableBlurBehindWindow(_hwnd, ref bb);
+            DeleteObject(rgn);
+        }
+        else
+        {
+            var bb = new DWM_BLURBEHIND
+            {
+                dwFlags = 0x00000001, // DWM_BB_ENABLE
+                fEnable = false,
+                hRgnBlur = IntPtr.Zero
+            };
+            DwmEnableBlurBehindWindow(_hwnd, ref bb);
+        }
+    }
+
     public void SendToBottom()
     {
         SetWindowPos(_hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
@@ -159,8 +185,29 @@ public sealed class Win32WindowHelper : IDisposable
         public uint flags;
     }
 
+    [StructLayout(LayoutKind.Sequential)]
+    private struct DWM_BLURBEHIND
+    {
+        public uint dwFlags;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool fEnable;
+        public IntPtr hRgnBlur;
+        [MarshalAs(UnmanagedType.Bool)]
+        public bool fTransitionOnMaximized;
+    }
+
     [DllImport("dwmapi.dll")]
     private static extern int DwmExtendFrameIntoClientArea(IntPtr hWnd, ref MARGINS pMarInset);
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmEnableBlurBehindWindow(IntPtr hWnd, ref DWM_BLURBEHIND pBlurBehind);
+
+    [DllImport("gdi32.dll")]
+    private static extern IntPtr CreateRectRgn(int x1, int y1, int x2, int y2);
+
+    [DllImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool DeleteObject(IntPtr hObject);
 
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
     private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex);

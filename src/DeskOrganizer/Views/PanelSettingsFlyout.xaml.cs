@@ -52,10 +52,13 @@ public sealed partial class PanelSettingsFlyout : UserControl
         LoadFromConfig();
     }
 
+    public void RefreshFromConfig() => LoadFromConfig();
+
     private void ConfigureRanges()
     {
         SetRange(InfillOpacitySlider, InfillOpacityBox, 0, 1);
         SetRange(HeaderOpacitySlider, HeaderOpacityBox, 0, 1);
+        SetRange(TabStripOpacitySlider, TabStripOpacityBox, 0, 1);
         SetRange(ImageOpacitySlider, ImageOpacityBox, 0, 1);
         SetRange(BorderThicknessSlider, BorderThicknessBox, 0, 6);
         SetRange(CornerRadiusSlider, CornerRadiusBox, 0, 28);
@@ -85,6 +88,7 @@ public sealed partial class PanelSettingsFlyout : UserControl
         RollHoverToggle.IsOn = _config.RollUpOnHover;
         NavInTabToggle.IsOn = _config.SubfolderNavMode == SubfolderNavMode.NavigateInTab;
         KeepHistoryToggle.IsOn = _config.KeepForwardHistoryAtRoot;
+        ShowPreviewToggle.IsOn = _config.ShowFilePreview;
 
         PresetCombo.ItemsSource = _presetService.Presets;
         if (_presetService.Presets.Count > 0) PresetCombo.SelectedIndex = 0;
@@ -101,6 +105,11 @@ public sealed partial class PanelSettingsFlyout : UserControl
         SetPair(InfillOpacitySlider, InfillOpacityBox, s.InfillOpacity);
         HeaderColorBox.Text = s.HeaderColor;
         SetPair(HeaderOpacitySlider, HeaderOpacityBox, s.HeaderOpacity);
+        TitleColorBox.Text = s.TitleColor;
+        TabStripColorBox.Text = s.TabStripColor;
+        SetPair(TabStripOpacitySlider, TabStripOpacityBox, s.TabStripOpacity);
+        ActiveTabColorBox.Text = s.ActiveTabColor;
+        TabTextColorBox.Text = s.TabTextColor;
 
         ImageStretchCombo.SelectedIndex = s.ImageStretch switch
         {
@@ -143,6 +152,10 @@ public sealed partial class PanelSettingsFlyout : UserControl
         var s = _config.Style;
         InfillColorBtn.Background = new SolidColorBrush(ParseColorSafe(s.InfillColor));
         HeaderColorBtn.Background = new SolidColorBrush(ParseColorSafe(s.HeaderColor));
+        TitleColorBtn.Background = new SolidColorBrush(ParseColorSafe(s.TitleColor));
+        TabStripColorBtn.Background = new SolidColorBrush(ParseColorSafe(s.TabStripColor));
+        ActiveTabColorBtn.Background = new SolidColorBrush(ParseColorSafe(s.ActiveTabColor));
+        TabTextColorBtn.Background = new SolidColorBrush(ParseColorSafe(s.TabTextColor));
         BorderColorBtn.Background = new SolidColorBrush(ParseColorSafe(s.BorderColor));
         ShadowColorBtn.Background = new SolidColorBrush(ParseColorSafe(s.ShadowColor));
         LabelColorBtn.Background = new SolidColorBrush(ParseColorSafe(s.LabelColor));
@@ -162,6 +175,7 @@ public sealed partial class PanelSettingsFlyout : UserControl
         _config.BringToFront = TopmostToggle.IsOn;
         _config.RollUpOnHover = RollHoverToggle.IsOn;
         _config.KeepForwardHistoryAtRoot = KeepHistoryToggle.IsOn;
+        _config.ShowFilePreview = ShowPreviewToggle.IsOn;
         _config.SubfolderNavMode = NavInTabToggle.IsOn
             ? SubfolderNavMode.NavigateInTab
             : SubfolderNavMode.OpenInExplorer;
@@ -189,6 +203,10 @@ public sealed partial class PanelSettingsFlyout : UserControl
         var s = _config.Style;
         s.InfillColor = InfillColorBox.Text;
         s.HeaderColor = HeaderColorBox.Text;
+        s.TitleColor = TitleColorBox.Text;
+        s.TabStripColor = TabStripColorBox.Text;
+        s.ActiveTabColor = ActiveTabColorBox.Text;
+        s.TabTextColor = TabTextColorBox.Text;
         s.BorderColor = BorderColorBox.Text;
         s.ShadowColor = ShadowColorBox.Text;
         s.LabelColor = LabelColorBox.Text;
@@ -204,6 +222,10 @@ public sealed partial class PanelSettingsFlyout : UserControl
         {
             "Infill" => _config.Style.InfillColor,
             "Header" => _config.Style.HeaderColor,
+            "Title" => _config.Style.TitleColor,
+            "TabStrip" => _config.Style.TabStripColor,
+            "ActiveTab" => _config.Style.ActiveTabColor,
+            "TabText" => _config.Style.TabTextColor,
             "Border" => _config.Style.BorderColor,
             "Shadow" => _config.Style.ShadowColor,
             "Label" => _config.Style.LabelColor,
@@ -227,6 +249,10 @@ public sealed partial class PanelSettingsFlyout : UserControl
             {
                 case "Infill": InfillColorBox.Text = hex; break;
                 case "Header": HeaderColorBox.Text = hex; break;
+                case "Title": TitleColorBox.Text = hex; break;
+                case "TabStrip": TabStripColorBox.Text = hex; break;
+                case "ActiveTab": ActiveTabColorBox.Text = hex; break;
+                case "TabText": TabTextColorBox.Text = hex; break;
                 case "Border": BorderColorBox.Text = hex; break;
                 case "Shadow": ShadowColorBox.Text = hex; break;
                 case "Label": LabelColorBox.Text = hex; break;
@@ -243,6 +269,7 @@ public sealed partial class PanelSettingsFlyout : UserControl
         _isLoading = true;
         InfillOpacityBox.Value = Math.Round(InfillOpacitySlider.Value, 2);
         HeaderOpacityBox.Value = Math.Round(HeaderOpacitySlider.Value, 2);
+        TabStripOpacityBox.Value = Math.Round(TabStripOpacitySlider.Value, 2);
         ImageOpacityBox.Value = Math.Round(ImageOpacitySlider.Value, 2);
         BorderThicknessBox.Value = Math.Round(BorderThicknessSlider.Value, 2);
         CornerRadiusBox.Value = Math.Round(CornerRadiusSlider.Value, 2);
@@ -261,6 +288,7 @@ public sealed partial class PanelSettingsFlyout : UserControl
         _isLoading = true;
         InfillOpacitySlider.Value = Math.Clamp(InfillOpacityBox.Value, 0, 1);
         HeaderOpacitySlider.Value = Math.Clamp(HeaderOpacityBox.Value, 0, 1);
+        TabStripOpacitySlider.Value = Math.Clamp(TabStripOpacityBox.Value, 0, 1);
         ImageOpacitySlider.Value = Math.Clamp(ImageOpacityBox.Value, 0, 1);
         BorderThicknessSlider.Value = Math.Clamp(BorderThicknessBox.Value, 0, 6);
         CornerRadiusSlider.Value = Math.Clamp(CornerRadiusBox.Value, 0, 28);
@@ -278,6 +306,7 @@ public sealed partial class PanelSettingsFlyout : UserControl
         var s = _config.Style;
         s.InfillOpacity = InfillOpacitySlider.Value;
         s.HeaderOpacity = HeaderOpacitySlider.Value;
+        s.TabStripOpacity = TabStripOpacitySlider.Value;
         s.ImageOpacity = ImageOpacitySlider.Value;
         s.BorderThickness = BorderThicknessSlider.Value;
         s.CornerRadius = CornerRadiusSlider.Value;

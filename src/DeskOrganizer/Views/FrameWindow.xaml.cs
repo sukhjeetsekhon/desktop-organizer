@@ -18,6 +18,7 @@ using Microsoft.UI.Xaml.Media;
 using Microsoft.UI.Xaml.Media.Imaging;
 using Windows.ApplicationModel.DataTransfer;
 using Windows.Graphics;
+using Windows.Media.Core;
 using Windows.Storage;
 using Windows.Storage.Pickers;
 using Windows.System;
@@ -69,7 +70,11 @@ public sealed partial class FrameWindow : Window
     private double _expandedHeight;
     private bool _hoverExpanded;
     private bool _isSettingsFlyoutOpen;
-    private bool _isInternalVirtualDrag;
+    private bool _isInternalDrag;
+    private BackdropMode? _currentBackdropMode;
+    private Flyout? _settingsFlyout;
+    private PanelSettingsFlyout? _panelSettingsControl;
+    private CancellationTokenSource? _previewCts;
 
     public FrameWindow(
         PanelConfig config,
@@ -130,6 +135,8 @@ public sealed partial class FrameWindow : Window
         {
             _iconLoadCts?.Cancel();
             _searchCts?.Cancel();
+            _previewCts?.Cancel();
+            PreviewMedia.Source = null;
             _watcherService.Dispose();
             _win32Helper.Dispose();
         };
@@ -224,20 +231,28 @@ public sealed partial class FrameWindow : Window
             _shadowVisual.Size = new Vector2((float)PanelBorder.ActualWidth, (float)PanelBorder.ActualHeight);
         }
 
-        SystemBackdrop = style.BackdropMode switch
+        if (_currentBackdropMode != style.BackdropMode)
         {
-            BackdropMode.Acrylic => new DesktopAcrylicBackdrop(),
-            BackdropMode.Mica => new MicaBackdrop(),
-            BackdropMode.Transparent => new TransparentBackdrop(),
-            _ => null
-        };
+            _currentBackdropMode = style.BackdropMode;
+            _win32Helper.SetTransparentBehind(style.BackdropMode == BackdropMode.Transparent);
+            SystemBackdrop = style.BackdropMode switch
+            {
+                BackdropMode.Acrylic => new DesktopAcrylicBackdrop(),
+                BackdropMode.Mica => new MicaBackdrop(),
+                BackdropMode.Transparent => new TransparentBackdrop(),
+                _ => null
+            };
+        }
 
+        TitleText.Foreground = new SolidColorBrush(ParseColor(style.TitleColor, 1.0));
+        TabStripRow.Background = new SolidColorBrush(ParseColor(style.TabStripColor, style.TabStripOpacity));
         PanelBorder.Background = new SolidColorBrush(ParseColor(style.InfillColor, style.InfillOpacity));
         HeaderBar.Background = new SolidColorBrush(ParseColor(style.HeaderColor, style.HeaderOpacity));
         PanelBorder.BorderBrush = new SolidColorBrush(ParseColor(style.BorderColor, 1.0));
         PanelBorder.BorderThickness = new Thickness(style.BorderThickness);
         PanelBorder.CornerRadius = new CornerRadius(style.CornerRadius);
         BackgroundImageClip.CornerRadius = new CornerRadius(style.CornerRadius);
+        BuildTabs();
 
         var labelBrush = new SolidColorBrush(ParseColor(style.LabelColor, 1.0));
         var safeFontSize = Math.Max(6.0, style.FontSize);
@@ -398,6 +413,10 @@ public sealed partial class FrameWindow : Window
 
     private void BuildTabs()
     {
+        var activeTabColor = ParseColor(_config.Style.ActiveTabColor, 0.35);
+        var tabTextColor = ParseColor(_config.Style.TabTextColor, 1.0);
+        var inactiveTextColor = Color.FromArgb(190, tabTextColor.R, tabTextColor.G, tabTextColor.B);
+
         TabStripPanel.Children.Clear();
         for (var i = 0; i < _config.Tabs.Count; i++)
         {
@@ -413,10 +432,8 @@ public sealed partial class FrameWindow : Window
                 CornerRadius = new CornerRadius(6),
                 BorderThickness = new Thickness(0),
                 AllowDrop = true,
-                Foreground = new SolidColorBrush(isActive ? Colors.White : Color.FromArgb(190, 220, 220, 230)),
-                Background = new SolidColorBrush(isActive
-                    ? Color.FromArgb(90, 255, 255, 255)
-                    : Colors.Transparent)
+                Foreground = new SolidColorBrush(isActive ? tabTextColor : inactiveTextColor),
+                Background = new SolidColorBrush(isActive ? activeTabColor : Colors.Transparent)
             };
 
             btn.Click += (_, _) =>
@@ -546,7 +563,7 @@ public sealed partial class FrameWindow : Window
             return;
         }
 
-        ItemsGrid.CanReorderItems = false;
+        ItemsGrid.CanReorderItems = true;
 
         var activeFolder = !string.IsNullOrWhiteSpace(nav.CurrentPath) && Directory.Exists(nav.CurrentPath)
             ? nav.CurrentPath
@@ -598,9 +615,27 @@ public sealed partial class FrameWindow : Window
             // Ignore inaccessible directories
         }
 
-        foreach (var item in rawItems
+        var sorted = rawItems
             .OrderByDescending(x => x.IsFolder)
-            .ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase))
+            .ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+        if (tab.CustomFolderOrders.TryGetValue(activeFolder, out var customOrder) && customOrder.Count > 0)
+        {
+            var rank = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            for (var i = 0; i < customOrder.Count; i++)
+            {
+                rank[customOrder[i]] = i;
+            }
+
+            sorted = sorted
+                .OrderBy(x => rank.TryGetValue(x.Path, out var idx) ? idx : int.MaxValue)
+                .ThenByDescending(x => x.IsFolder)
+                .ThenBy(x => x.DisplayName, StringComparer.OrdinalIgnoreCase)
+                .ToList();
+        }
+
+        foreach (var item in sorted)
         {
             _items.Add(CreateItemVm(item));
         }
@@ -674,12 +709,61 @@ public sealed partial class FrameWindow : Window
             Padding = new Thickness(5, 1, 5, 1),
             Background = new SolidColorBrush(Colors.Transparent),
             BorderThickness = new Thickness(0),
+            AllowDrop = !isCurrent,
             IsEnabled = !isCurrent,
             Foreground = new SolidColorBrush(isCurrent ? Colors.White : Color.FromArgb(200, 203, 213, 225))
         };
         if (!isCurrent)
         {
             btn.Click += (_, _) => NavigateTo(targetPath);
+            btn.DragOver += (_, e) =>
+            {
+                var tab = GetActiveTab();
+                var dest = targetPath ?? tab?.FolderPath;
+                if (string.IsNullOrWhiteSpace(dest)) return;
+                if (e.DataView.Contains(StandardDataFormats.StorageItems) || _isInternalDrag)
+                {
+                    e.AcceptedOperation = DataPackageOperation.Move;
+                    e.DragUIOverride.Caption = $"Move to {label}";
+                    e.Handled = true;
+                }
+            };
+            btn.Drop += async (_, e) =>
+            {
+                var tab = GetActiveTab();
+                var dest = targetPath ?? tab?.FolderPath;
+                if (tab is null || string.IsNullOrWhiteSpace(dest)) return;
+                e.Handled = true;
+
+                IReadOnlyList<IStorageItem>? droppedItems = null;
+                if (e.DataView.Contains(StandardDataFormats.StorageItems))
+                {
+                    droppedItems = await e.DataView.GetStorageItemsAsync();
+                }
+                else if (_isInternalDrag)
+                {
+                    var selectedPaths = ItemsGrid.SelectedItems
+                        .OfType<FrameItemViewModel>()
+                        .Select(x => x.Path)
+                        .Where(p => !string.IsNullOrWhiteSpace(p))
+                        .ToList();
+                    if (selectedPaths.Count > 0)
+                    {
+                        droppedItems = await DragDropService.ResolveStorageItemsAsync(selectedPaths);
+                    }
+                }
+
+                if (droppedItems is { Count: > 0 })
+                {
+                    var folderTab = new TabConfig { TabType = TabType.FolderPortal, FolderPath = dest };
+                    if (await _dragDropService.DropIntoTabAsync(folderTab, dest, droppedItems))
+                    {
+                        _isInternalDrag = false;
+                        _onConfigChanged();
+                        RefreshCurrentView();
+                    }
+                }
+            };
         }
         BreadcrumbSegmentsPanel.Children.Add(btn);
     }
@@ -693,7 +777,7 @@ public sealed partial class FrameWindow : Window
 
     private async Task LoadIconsAsync(List<FrameItemViewModel> vms, CancellationToken ct)
     {
-        var iconSize = (int)Math.Clamp(_config.Style.IconSize, 16, 128);
+        var iconSize = Math.Clamp((int)(_config.Style.IconSize * GetDpiScale() * 2.0), 96, 256);
         foreach (var vm in vms)
         {
             if (ct.IsCancellationRequested) return;
@@ -884,7 +968,7 @@ public sealed partial class FrameWindow : Window
 
     private void ItemsGrid_DragOver(object sender, DragEventArgs e)
     {
-        if (_isInternalVirtualDrag) return;
+        if (_isInternalDrag) return;
         if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
 
         var tab = GetActiveTab();
@@ -897,7 +981,7 @@ public sealed partial class FrameWindow : Window
 
     private async void ItemsGrid_Drop(object sender, DragEventArgs e)
     {
-        if (_isInternalVirtualDrag) return;
+        if (_isInternalDrag) return;
         if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
         var tab = GetActiveTab();
         if (tab is null) return;
@@ -913,15 +997,7 @@ public sealed partial class FrameWindow : Window
 
     private void ItemsGrid_DragItemsStarting(object sender, DragItemsStartingEventArgs e)
     {
-        var tab = GetActiveTab();
-        var nav = tab is not null ? GetNavState(tab) : null;
-        if (tab?.TabType == TabType.VirtualGroup && string.IsNullOrWhiteSpace(nav?.CurrentPath))
-        {
-            _isInternalVirtualDrag = true;
-            return;
-        }
-
-        _isInternalVirtualDrag = false;
+        _isInternalDrag = true;
         var paths = e.Items
             .OfType<FrameItemViewModel>()
             .Select(x => x.Path)
@@ -930,6 +1006,8 @@ public sealed partial class FrameWindow : Window
 
         if (paths.Count == 0) return;
 
+        // Only populate external StorageItems when dragging out of the panel;
+        // internal GridView reordering is handled natively without showing "Move".
         e.Data.RequestedOperation = DataPackageOperation.Copy | DataPackageOperation.Move | DataPackageOperation.Link;
         e.Data.SetDataProvider(StandardDataFormats.StorageItems, async request =>
         {
@@ -951,19 +1029,32 @@ public sealed partial class FrameWindow : Window
 
     private void ItemsGrid_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
     {
-        if (!_isInternalVirtualDrag) return;
-        _isInternalVirtualDrag = false;
+        if (!_isInternalDrag) return;
+        _isInternalDrag = false;
 
         var tab = GetActiveTab();
-        if (tab?.TabType != TabType.VirtualGroup) return;
+        if (tab is null) return;
 
-        tab.Items.Clear();
-        for (var i = 0; i < _items.Count; i++)
+        var nav = GetNavState(tab);
+        if (tab.TabType == TabType.VirtualGroup && string.IsNullOrWhiteSpace(nav.CurrentPath))
         {
-            _items[i].Model.SortOrder = i;
-            tab.Items.Add(_items[i].Model);
+            tab.Items.Clear();
+            for (var i = 0; i < _items.Count; i++)
+            {
+                _items[i].Model.SortOrder = i;
+                tab.Items.Add(_items[i].Model);
+            }
+            _onConfigChanged();
         }
-        _onConfigChanged();
+        else
+        {
+            var folderKey = !string.IsNullOrWhiteSpace(nav.CurrentPath) ? nav.CurrentPath : tab.FolderPath;
+            if (!string.IsNullOrWhiteSpace(folderKey))
+            {
+                tab.CustomFolderOrders[folderKey] = _items.Select(x => x.Path).ToList();
+                _onConfigChanged();
+            }
+        }
     }
 
     #endregion
@@ -1048,7 +1139,7 @@ public sealed partial class FrameWindow : Window
 
     private void ForwardNavButton_Click(object sender, RoutedEventArgs e) => GoForward();
 
-    private void UpFolderButton_Click(object sender, RoutedEventArgs e) => GoUp();
+    private void UpFolderButton_Click(object sender, RoutedEventArgs e) => NavigateTo(null);
 
     private void AddTabButton_Click(object sender, RoutedEventArgs e)
     {
@@ -1134,39 +1225,177 @@ public sealed partial class FrameWindow : Window
 
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
-        var flyout = new Flyout();
-        flyout.Opened += (_, _) => _isSettingsFlyoutOpen = true;
-        flyout.Closed += (_, _) => _isSettingsFlyoutOpen = false;
-        var panelSettings = new PanelSettingsFlyout(
-            _config,
-            _presetService,
-            _hwnd,
-            onAppearanceChanged: () =>
+        if (_settingsFlyout is null || _panelSettingsControl is null)
+        {
+            _settingsFlyout = new Flyout
             {
-                ApplyStyle();
-                _onConfigChanged();
-            },
-            onItemsChanged: () =>
-            {
-                RefreshCurrentView();
-                _onConfigChanged();
-            },
-            onBehaviorChanged: () =>
-            {
-                if (AppWindow.Presenter is OverlappedPresenter p) p.IsResizable = !_config.IsLocked;
-                _win32Helper.PinToBottom = !_config.BringToFront;
-                _onConfigChanged();
-            },
-            onApplyStyleToAll: style => _onApplyStyleToAll(style),
-            onDeletePanel: () =>
-            {
-                flyout.Hide();
-                _onDeletePanel(this);
-            });
+                ShouldConstrainToRootBounds = false
+            };
+            _settingsFlyout.Opened += (_, _) => _isSettingsFlyoutOpen = true;
+            _settingsFlyout.Closed += (_, _) => _isSettingsFlyoutOpen = false;
 
-        flyout.Content = panelSettings;
-        flyout.ShowAt(SettingsButton);
+            _panelSettingsControl = new PanelSettingsFlyout(
+                _config,
+                _presetService,
+                _hwnd,
+                onAppearanceChanged: () =>
+                {
+                    ApplyStyle();
+                    _onConfigChanged();
+                },
+                onItemsChanged: () =>
+                {
+                    RefreshCurrentView();
+                    _onConfigChanged();
+                },
+                onBehaviorChanged: () =>
+                {
+                    if (AppWindow.Presenter is OverlappedPresenter p) p.IsResizable = !_config.IsLocked;
+                    _win32Helper.PinToBottom = !_config.BringToFront;
+                    if (!_config.ShowFilePreview) HidePreview();
+                    _onConfigChanged();
+                },
+                onApplyStyleToAll: style => _onApplyStyleToAll(style),
+                onDeletePanel: () =>
+                {
+                    _settingsFlyout.Hide();
+                    _onDeletePanel(this);
+                });
+
+            _settingsFlyout.Content = _panelSettingsControl;
+        }
+        else
+        {
+            _panelSettingsControl.RefreshFromConfig();
+        }
+
+        _settingsFlyout.ShowAt(SettingsButton);
     }
+
+    private void ItemsGrid_SelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!_config.ShowFilePreview || ItemsGrid.SelectedItem is not FrameItemViewModel vm)
+        {
+            HidePreview();
+            return;
+        }
+
+        _ = UpdatePreviewAsync(vm);
+    }
+
+    private void ClosePreviewButton_Click(object sender, RoutedEventArgs e) => HidePreview();
+
+    private void HidePreview()
+    {
+        _previewCts?.Cancel();
+        PreviewMedia.MediaPlayer?.Pause();
+        PreviewMedia.Source = null;
+        PreviewImage.Source = null;
+        PreviewTextBlock.Text = string.Empty;
+        PreviewPane.Visibility = Visibility.Collapsed;
+    }
+
+    private async Task UpdatePreviewAsync(FrameItemViewModel vm)
+    {
+        _previewCts?.Cancel();
+        _previewCts?.Dispose();
+        _previewCts = new CancellationTokenSource();
+        var ct = _previewCts.Token;
+
+        var path = vm.Path;
+        if (string.IsNullOrWhiteSpace(path) || vm.IsFolder || Directory.Exists(path) || !File.Exists(path))
+        {
+            HidePreview();
+            return;
+        }
+
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        PreviewTitleText.Text = Path.GetFileName(path);
+
+        if (IsImageExtension(ext))
+        {
+            PreviewTextScroll.Visibility = Visibility.Collapsed;
+            PreviewMedia.Visibility = Visibility.Collapsed;
+            PreviewMedia.Source = null;
+            PreviewImage.Visibility = Visibility.Visible;
+            PreviewPane.Visibility = Visibility.Visible;
+
+            try
+            {
+                using var fs = File.OpenRead(path);
+                using var ras = fs.AsRandomAccessStream();
+                var bmp = new BitmapImage();
+                await bmp.SetSourceAsync(ras);
+                if (!ct.IsCancellationRequested) PreviewImage.Source = bmp;
+            }
+            catch
+            {
+                HidePreview();
+            }
+            return;
+        }
+
+        if (IsVideoExtension(ext))
+        {
+            PreviewTextScroll.Visibility = Visibility.Collapsed;
+            PreviewImage.Visibility = Visibility.Collapsed;
+            PreviewImage.Source = null;
+            PreviewMedia.Visibility = Visibility.Visible;
+            PreviewPane.Visibility = Visibility.Visible;
+
+            try
+            {
+                PreviewMedia.Source = MediaSource.CreateFromUri(new Uri(path));
+            }
+            catch
+            {
+                HidePreview();
+            }
+            return;
+        }
+
+        if (IsTextExtension(ext))
+        {
+            PreviewImage.Visibility = Visibility.Collapsed;
+            PreviewImage.Source = null;
+            PreviewMedia.Visibility = Visibility.Collapsed;
+            PreviewMedia.Source = null;
+            PreviewTextScroll.Visibility = Visibility.Visible;
+            PreviewPane.Visibility = Visibility.Visible;
+
+            try
+            {
+                var content = await Task.Run(() =>
+                {
+                    using var sr = new StreamReader(path);
+                    var buffer = new char[16384];
+                    var read = sr.Read(buffer, 0, buffer.Length);
+                    return new string(buffer, 0, read);
+                }, ct);
+
+                if (!ct.IsCancellationRequested) PreviewTextBlock.Text = content;
+            }
+            catch
+            {
+                HidePreview();
+            }
+            return;
+        }
+
+        HidePreview();
+    }
+
+    private static bool IsImageExtension(string ext) =>
+        ext is ".png" or ".jpg" or ".jpeg" or ".gif" or ".bmp" or ".webp" or ".ico";
+
+    private static bool IsVideoExtension(string ext) =>
+        ext is ".mp4" or ".mkv" or ".webm" or ".mov" or ".avi" or ".wmv" or ".m4v";
+
+    private static bool IsTextExtension(string ext) =>
+        ext is ".txt" or ".md" or ".json" or ".xml" or ".yaml" or ".yml" or ".ini" or ".cfg" or ".conf"
+            or ".log" or ".csv" or ".tsv" or ".cs" or ".csproj" or ".sln" or ".xaml" or ".py" or ".js"
+            or ".ts" or ".jsx" or ".tsx" or ".html" or ".htm" or ".css" or ".scss" or ".sql" or ".sh"
+            or ".ps1" or ".bat" or ".cmd" or ".c" or ".cpp" or ".h" or ".hpp" or ".rs" or ".go" or ".java";
 
     private void ItemsGrid_DoubleTapped(object sender, DoubleTappedRoutedEventArgs e)
     {

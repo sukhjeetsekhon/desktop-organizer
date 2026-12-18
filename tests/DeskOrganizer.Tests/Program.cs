@@ -189,7 +189,15 @@ internal static class Program
         var loaded = svc.Load();
         Assert(loaded.Panels.Count >= 1, "ConfigService.Load should return at least 1 panel");
 
-        var s1 = new PanelStyleConfig { ShadowColor = "#FF00FF", ShadowBlurRadius = 30, BackdropMode = BackdropMode.Transparent };
+        var s1 = new PanelStyleConfig
+        {
+            ShadowColor = "#FF00FF",
+            ShadowBlurRadius = 30,
+            BackdropMode = BackdropMode.Transparent,
+            TitleColor = "#00FFAA",
+            TabStripColor = "#112233",
+            ActiveTabColor = "#445566"
+        };
         var s2 = s1.Clone();
         s2.ShadowColor = "#000000";
         Assert(s1.ShadowColor == "#FF00FF", "PanelStyleConfig.Clone should be independent");
@@ -200,11 +208,12 @@ internal static class Program
         {
             ConfigService.ExportPanelStyle(s1, tmpStyle);
             var importedStyle = ConfigService.ImportPanelStyle(tmpStyle);
-            Assert(importedStyle is not null && importedStyle.BackdropMode == BackdropMode.Transparent && importedStyle.ShadowBlurRadius == 30, "PanelStyle JSON roundtrip failed");
+            Assert(importedStyle is not null && importedStyle.BackdropMode == BackdropMode.Transparent && importedStyle.TitleColor == "#00FFAA" && importedStyle.TabStripColor == "#112233", "PanelStyle JSON roundtrip failed");
 
+            loaded.Panels[0].Tabs[0].CustomFolderOrders[@"C:\Test"] = [@"C:\Test\b.txt", @"C:\Test\a.txt"];
             ConfigService.ExportConfig(loaded, tmpCfg);
             var importedCfg = ConfigService.ImportConfig(tmpCfg);
-            Assert(importedCfg is not null && importedCfg.Panels.Count == loaded.Panels.Count, "AppConfig JSON roundtrip failed");
+            Assert(importedCfg is not null && importedCfg.Panels.Count == loaded.Panels.Count && importedCfg.Panels[0].Tabs[0].CustomFolderOrders[@"C:\Test"].Count == 2, "AppConfig JSON roundtrip failed");
         }
         finally
         {

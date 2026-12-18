@@ -20,6 +20,7 @@
                 <ToggleSwitch x:Name="RollHoverToggle" Header="Roll Up on Hover" Toggled="Behavior_Changed" />
                 <ToggleSwitch x:Name="NavInTabToggle" Header="Open Subfolders Inside Tab" Toggled="Behavior_Changed" />
                 <ToggleSwitch x:Name="KeepHistoryToggle" Header="Keep Forward History at Root Folder" Toggled="Behavior_Changed" />
+                <ToggleSwitch x:Name="ShowPreviewToggle" Header="Show File &amp; Media Preview" Toggled="Behavior_Changed" />
             </StackPanel>
 
             <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
@@ -97,6 +98,53 @@
                     </Grid.ColumnDefinitions>
                     <Slider x:Name="HeaderOpacitySlider" Grid.Column="0" Header="Header Opacity" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
                     <NumberBox x:Name="HeaderOpacityBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="0.05" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                </Grid>
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="TitleColorBox" Header="Panel Title Text Color (#RRGGBB)" TextChanged="ColorBox_TextChanged" />
+                    <Button x:Name="TitleColorBtn" Grid.Column="1" VerticalAlignment="Bottom" Width="36" Height="32" Click="ColorPickerBtn_Click" Tag="Title" />
+                </Grid>
+            </StackPanel>
+
+            <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
+
+            <!-- Tab Strip (Virtual Folder Header) -->
+            <StackPanel Spacing="6">
+                <TextBlock Text="Tab Strip (Folder Header)" FontSize="12" FontWeight="SemiBold" Opacity="0.7" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="TabStripColorBox" Header="Tab Strip Color (#RRGGBB)" TextChanged="ColorBox_TextChanged" />
+                    <Button x:Name="TabStripColorBtn" Grid.Column="1" VerticalAlignment="Bottom" Width="36" Height="32" Click="ColorPickerBtn_Click" Tag="TabStrip" />
+                </Grid>
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="82" />
+                    </Grid.ColumnDefinitions>
+                    <Slider x:Name="TabStripOpacitySlider" Grid.Column="0" Header="Tab Strip Opacity" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
+                    <NumberBox x:Name="TabStripOpacityBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="0.05" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                </Grid>
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="ActiveTabColorBox" Header="Active Tab Highlight (#RRGGBB)" TextChanged="ColorBox_TextChanged" />
+                    <Button x:Name="ActiveTabColorBtn" Grid.Column="1" VerticalAlignment="Bottom" Width="36" Height="32" Click="ColorPickerBtn_Click" Tag="ActiveTab" />
+                </Grid>
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <TextBox x:Name="TabTextColorBox" Header="Tab Text Color (#RRGGBB)" TextChanged="ColorBox_TextChanged" />
+                    <Button x:Name="TabTextColorBtn" Grid.Column="1" VerticalAlignment="Bottom" Width="36" Height="32" Click="ColorPickerBtn_Click" Tag="TabText" />
                 </Grid>
             </StackPanel>
 

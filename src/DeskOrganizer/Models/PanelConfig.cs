@@ -30,6 +30,7 @@ public sealed class PanelConfig
     public bool RollUpOnHover { get; set; } = false;
     public bool BringToFront { get; set; } = false;
     public bool KeepForwardHistoryAtRoot { get; set; } = false;
+    public bool ShowFilePreview { get; set; } = true;
     public SubfolderNavMode SubfolderNavMode { get; set; } = SubfolderNavMode.NavigateInTab;
 
     // Tabs & Active Tab

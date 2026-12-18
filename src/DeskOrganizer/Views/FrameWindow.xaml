@@ -236,8 +236,8 @@
                         BorderThickness="0"
                         Padding="6,2"
                         Margin="0,0,6,0"
-                        ToolTipService.ToolTip="Up to parent folder">
-                        <FontIcon Glyph="&#xE74A;" FontSize="11" Foreground="#E2E8F0" />
+                        ToolTipService.ToolTip="Go to Tab Root">
+                        <FontIcon Glyph="&#xE80F;" FontSize="11" Foreground="#E2E8F0" />
                     </Button>
                     <ScrollViewer
                         Grid.Column="3"
@@ -251,18 +251,27 @@
                     </ScrollViewer>
                 </Grid>
 
-                <!-- Panel Content Area -->
+                <!-- Panel Content Area + Collapsible File/Media Preview -->
                 <Grid
                     x:Name="ContentHost"
                     Grid.Row="4"
                     Padding="8"
+                    RowSpacing="8"
                     PointerWheelChanged="ContentHost_PointerWheelChanged">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="*" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+
                     <GridView
                         x:Name="ItemsGrid"
+                        Grid.Row="0"
                         SelectionMode="Extended"
                         IsItemClickEnabled="True"
                         AllowDrop="True"
                         CanDragItems="True"
+                        CanReorderItems="True"
+                        SelectionChanged="ItemsGrid_SelectionChanged"
                         DragOver="ItemsGrid_DragOver"
                         Drop="ItemsGrid_Drop"
                         DragItemsStarting="ItemsGrid_DragItemsStarting"
@@ -297,6 +306,73 @@
                             </DataTemplate>
                         </GridView.ItemTemplate>
                     </GridView>
+
+                    <!-- Inline File / Media Preview Pane -->
+                    <Border
+                        x:Name="PreviewPane"
+                        Grid.Row="1"
+                        Height="160"
+                        Background="#38000000"
+                        BorderBrush="#28FFFFFF"
+                        BorderThickness="1"
+                        CornerRadius="8"
+                        Padding="8"
+                        Visibility="Collapsed">
+                        <Grid RowSpacing="4">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+                            <Grid Grid.Row="0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock
+                                    x:Name="PreviewTitleText"
+                                    Grid.Column="0"
+                                    Foreground="#E2E8F0"
+                                    FontSize="11.5"
+                                    FontWeight="SemiBold"
+                                    VerticalAlignment="Center"
+                                    TextTrimming="CharacterEllipsis" />
+                                <Button
+                                    Grid.Column="1"
+                                    Click="ClosePreviewButton_Click"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Padding="4,2"
+                                    ToolTipService.ToolTip="Close Preview">
+                                    <FontIcon Glyph="&#xE711;" FontSize="10" Foreground="#CBD5E1" />
+                                </Button>
+                            </Grid>
+                            <ScrollViewer
+                                x:Name="PreviewTextScroll"
+                                Grid.Row="1"
+                                VerticalScrollBarVisibility="Auto"
+                                HorizontalScrollBarVisibility="Auto"
+                                Visibility="Collapsed">
+                                <TextBlock
+                                    x:Name="PreviewTextBlock"
+                                    Foreground="#E2E8F0"
+                                    FontFamily="Consolas"
+                                    FontSize="11"
+                                    TextWrapping="NoWrap"
+                                    IsTextSelectionEnabled="True" />
+                            </ScrollViewer>
+                            <Image
+                                x:Name="PreviewImage"
+                                Grid.Row="1"
+                                Stretch="Uniform"
+                                Visibility="Collapsed" />
+                            <MediaPlayerElement
+                                x:Name="PreviewMedia"
+                                Grid.Row="1"
+                                AreTransportControlsEnabled="True"
+                                AutoPlay="False"
+                                Visibility="Collapsed" />
+                        </Grid>
+                    </Border>
                 </Grid>
             </Grid>
         </Border>

@@ -16,4 +16,5 @@ public sealed class TabConfig
     public TabType TabType { get; set; } = TabType.FolderPortal;
     public string FolderPath { get; set; } = string.Empty;
     public List<FrameItem> Items { get; set; } = [];
+    public Dictionary<string, List<string>> CustomFolderOrders { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 }
