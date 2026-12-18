@@ -16,9 +16,10 @@
 
     <shell:WindowChrome.WindowChrome>
         <shell:WindowChrome CaptionHeight="0"
-                            ResizeBorderThickness="8"
+                            ResizeBorderThickness="16"
                             GlassFrameThickness="0"
-                            CornerRadius="0" />
+                            CornerRadius="0"
+                            UseAeroCaptionButtons="False" />
     </shell:WindowChrome.WindowChrome>
 
     <Grid x:Name="RootGrid" Margin="10" Background="Transparent">

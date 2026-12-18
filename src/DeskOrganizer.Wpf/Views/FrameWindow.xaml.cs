@@ -516,6 +516,7 @@ public partial class FrameWindow : Window
         var tab = ActiveTab;
         const double cellW = 96, cellH = 108;
         var cols = Math.Max(1, (int)((Math.Max(Width, 240) - 36) / cellW));
+        double maxRight = 360, maxBottom = 260;
 
         for (var i = 0; i < items.Count; i++)
         {
@@ -529,6 +530,8 @@ public partial class FrameWindow : Window
                 if (tab.FreeformPositions.TryGetValue(item.Path, out var pos)) { x = pos.X; y = pos.Y; }
                 else { x = (i % cols) * cellW + 8; y = (i / cols) * cellH + 8; }
                 Canvas.SetLeft(tile, x); Canvas.SetTop(tile, y);
+                maxRight = Math.Max(maxRight, x + tileW + 24);
+                maxBottom = Math.Max(maxBottom, y + iconSz + fontSz * 3.5 + 32);
 
                 bool dragging = false; MediaPoint startPt = default; double sx = x, sy = y;
                 tile.PreviewMouseLeftButtonDown += (_, e) =>
@@ -564,6 +567,12 @@ public partial class FrameWindow : Window
             {
                 ItemsWrap.Children.Add(tile);
             }
+        }
+
+        if (isFree)
+        {
+            FreeformCanvas.Width = maxRight;
+            FreeformCanvas.Height = maxBottom;
         }
     }
 
@@ -950,9 +959,20 @@ public partial class FrameWindow : Window
 
     private void ContentHost_PreviewMouseWheel(object s, MouseWheelEventArgs e)
     {
-        if (!Keyboard.Modifiers.HasFlag(ModifierKeys.Control)) return;
-        _config.Style.IconSize = Math.Clamp(_config.Style.IconSize + (e.Delta > 0 ? 4 : -4), 24, 96);
-        ApplyStyle(); _save(); e.Handled = true;
+        if (Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+        {
+            _config.Style.IconSize = Math.Clamp(_config.Style.IconSize + (e.Delta > 0 ? 4 : -4), 24, 96);
+            ApplyStyle(); _save(); e.Handled = true;
+            return;
+        }
+
+        // Ensure scrolling always works over tiles in both Flow and Freeform/SnapToGrid modes
+        var target = ItemsScroll.Visibility == Visibility.Visible ? ItemsScroll : FreeformScroll;
+        if (target.ScrollableHeight > 0)
+        {
+            target.ScrollToVerticalOffset(target.VerticalOffset - e.Delta * 0.5);
+            e.Handled = true;
+        }
     }
 
     private static MediaColor ParseColor(string hex, double opacity)
