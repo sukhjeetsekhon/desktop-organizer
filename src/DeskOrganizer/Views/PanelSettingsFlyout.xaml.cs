@@ -12,7 +12,7 @@ namespace DeskOrganizer.Views;
 
 /// <summary>
 /// Live-preview per-panel customization drawer for colors, infill, border, shadow,
-/// custom background image, layout, behavior, and presets.
+/// custom background image, layout, behavior, presets, JSON export/import, and style reset.
 /// </summary>
 public sealed partial class PanelSettingsFlyout : UserControl
 {
@@ -48,22 +48,30 @@ public sealed partial class PanelSettingsFlyout : UserControl
 
         InitializeComponent();
         _isLoading = true;
-        ConfigureSliderRanges();
+        ConfigureRanges();
         LoadFromConfig();
     }
 
-    private void ConfigureSliderRanges()
+    private void ConfigureRanges()
     {
-        InfillOpacitySlider.Maximum = 1; InfillOpacitySlider.Minimum = 0;
-        HeaderOpacitySlider.Maximum = 1; HeaderOpacitySlider.Minimum = 0;
-        ImageOpacitySlider.Maximum = 1; ImageOpacitySlider.Minimum = 0;
-        BorderThicknessSlider.Maximum = 6; BorderThicknessSlider.Minimum = 0;
-        CornerRadiusSlider.Maximum = 28; CornerRadiusSlider.Minimum = 0;
-        ShadowOpacitySlider.Maximum = 1; ShadowOpacitySlider.Minimum = 0;
-        ShadowBlurSlider.Maximum = 48; ShadowBlurSlider.Minimum = 0;
-        ShadowOffsetYSlider.Maximum = 24; ShadowOffsetYSlider.Minimum = -20;
-        IconSizeSlider.Maximum = 96; IconSizeSlider.Minimum = 24;
-        FontSizeSlider.Maximum = 18; FontSizeSlider.Minimum = 9;
+        SetRange(InfillOpacitySlider, InfillOpacityBox, 0, 1);
+        SetRange(HeaderOpacitySlider, HeaderOpacityBox, 0, 1);
+        SetRange(ImageOpacitySlider, ImageOpacityBox, 0, 1);
+        SetRange(BorderThicknessSlider, BorderThicknessBox, 0, 6);
+        SetRange(CornerRadiusSlider, CornerRadiusBox, 0, 28);
+        SetRange(ShadowOpacitySlider, ShadowOpacityBox, 0, 1);
+        SetRange(ShadowBlurSlider, ShadowBlurBox, 0, 48);
+        SetRange(ShadowOffsetYSlider, ShadowOffsetYBox, -20, 24);
+        SetRange(IconSizeSlider, IconSizeBox, 24, 96);
+        SetRange(FontSizeSlider, FontSizeBox, 9, 18);
+    }
+
+    private static void SetRange(Slider slider, NumberBox box, double min, double max)
+    {
+        slider.Maximum = max;
+        slider.Minimum = min;
+        box.Maximum = max;
+        box.Minimum = min;
     }
 
     private void LoadFromConfig()
@@ -76,6 +84,7 @@ public sealed partial class PanelSettingsFlyout : UserControl
         TopmostToggle.IsOn = _config.BringToFront;
         RollHoverToggle.IsOn = _config.RollUpOnHover;
         NavInTabToggle.IsOn = _config.SubfolderNavMode == SubfolderNavMode.NavigateInTab;
+        KeepHistoryToggle.IsOn = _config.KeepForwardHistoryAtRoot;
 
         PresetCombo.ItemsSource = _presetService.Presets;
         if (_presetService.Presets.Count > 0) PresetCombo.SelectedIndex = 0;
@@ -84,13 +93,14 @@ public sealed partial class PanelSettingsFlyout : UserControl
         {
             BackdropMode.Mica => 1,
             BackdropMode.Solid => 2,
+            BackdropMode.Transparent => 3,
             _ => 0
         };
 
         InfillColorBox.Text = s.InfillColor;
-        InfillOpacitySlider.Value = s.InfillOpacity;
+        SetPair(InfillOpacitySlider, InfillOpacityBox, s.InfillOpacity);
         HeaderColorBox.Text = s.HeaderColor;
-        HeaderOpacitySlider.Value = s.HeaderOpacity;
+        SetPair(HeaderOpacitySlider, HeaderOpacityBox, s.HeaderOpacity);
 
         ImageStretchCombo.SelectedIndex = s.ImageStretch switch
         {
@@ -99,26 +109,33 @@ public sealed partial class PanelSettingsFlyout : UserControl
             BackgroundImageStretch.None => 3,
             _ => 0
         };
-        ImageOpacitySlider.Value = s.ImageOpacity;
+        SetPair(ImageOpacitySlider, ImageOpacityBox, s.ImageOpacity);
 
         BorderColorBox.Text = s.BorderColor;
-        BorderThicknessSlider.Value = s.BorderThickness;
-        CornerRadiusSlider.Value = s.CornerRadius;
+        SetPair(BorderThicknessSlider, BorderThicknessBox, s.BorderThickness);
+        SetPair(CornerRadiusSlider, CornerRadiusBox, s.CornerRadius);
 
         ShadowToggle.IsOn = s.ShadowEnabled;
         ShadowColorBox.Text = s.ShadowColor;
-        ShadowOpacitySlider.Value = s.ShadowOpacity;
-        ShadowBlurSlider.Value = s.ShadowBlurRadius;
-        ShadowOffsetYSlider.Value = s.ShadowOffsetY;
+        SetPair(ShadowOpacitySlider, ShadowOpacityBox, s.ShadowOpacity);
+        SetPair(ShadowBlurSlider, ShadowBlurBox, s.ShadowBlurRadius);
+        SetPair(ShadowOffsetYSlider, ShadowOffsetYBox, s.ShadowOffsetY);
 
-        IconSizeSlider.Value = s.IconSize;
-        FontSizeSlider.Value = s.FontSize;
+        SetPair(IconSizeSlider, IconSizeBox, Math.Clamp(s.IconSize, 24, 96));
+        SetPair(FontSizeSlider, FontSizeBox, Math.Clamp(s.FontSize, 9, 18));
         LabelColorBox.Text = s.LabelColor;
         ShowExtToggle.IsOn = s.ShowFileExtensions;
         ShowHiddenToggle.IsOn = s.ShowHiddenFiles;
 
         UpdateColorSwatches();
         _isLoading = false;
+    }
+
+    private static void SetPair(Slider slider, NumberBox box, double value)
+    {
+        var clamped = Math.Clamp(value, slider.Minimum, slider.Maximum);
+        slider.Value = clamped;
+        box.Value = Math.Round(clamped, 2);
     }
 
     private void UpdateColorSwatches()
@@ -144,6 +161,7 @@ public sealed partial class PanelSettingsFlyout : UserControl
         _config.IsLocked = LockToggle.IsOn;
         _config.BringToFront = TopmostToggle.IsOn;
         _config.RollUpOnHover = RollHoverToggle.IsOn;
+        _config.KeepForwardHistoryAtRoot = KeepHistoryToggle.IsOn;
         _config.SubfolderNavMode = NavInTabToggle.IsOn
             ? SubfolderNavMode.NavigateInTab
             : SubfolderNavMode.OpenInExplorer;
@@ -222,6 +240,41 @@ public sealed partial class PanelSettingsFlyout : UserControl
     private void StyleSlider_Changed(object sender, RangeBaseValueChangedEventArgs e)
     {
         if (_isLoading) return;
+        _isLoading = true;
+        InfillOpacityBox.Value = Math.Round(InfillOpacitySlider.Value, 2);
+        HeaderOpacityBox.Value = Math.Round(HeaderOpacitySlider.Value, 2);
+        ImageOpacityBox.Value = Math.Round(ImageOpacitySlider.Value, 2);
+        BorderThicknessBox.Value = Math.Round(BorderThicknessSlider.Value, 2);
+        CornerRadiusBox.Value = Math.Round(CornerRadiusSlider.Value, 2);
+        ShadowOpacityBox.Value = Math.Round(ShadowOpacitySlider.Value, 2);
+        ShadowBlurBox.Value = Math.Round(ShadowBlurSlider.Value, 2);
+        ShadowOffsetYBox.Value = Math.Round(ShadowOffsetYSlider.Value, 2);
+        IconSizeBox.Value = Math.Round(IconSizeSlider.Value, 2);
+        FontSizeBox.Value = Math.Round(FontSizeSlider.Value, 2);
+        _isLoading = false;
+        CommitNumericStyle();
+    }
+
+    private void StyleNumberBox_Changed(NumberBox sender, NumberBoxValueChangedEventArgs args)
+    {
+        if (_isLoading || double.IsNaN(args.NewValue)) return;
+        _isLoading = true;
+        InfillOpacitySlider.Value = Math.Clamp(InfillOpacityBox.Value, 0, 1);
+        HeaderOpacitySlider.Value = Math.Clamp(HeaderOpacityBox.Value, 0, 1);
+        ImageOpacitySlider.Value = Math.Clamp(ImageOpacityBox.Value, 0, 1);
+        BorderThicknessSlider.Value = Math.Clamp(BorderThicknessBox.Value, 0, 6);
+        CornerRadiusSlider.Value = Math.Clamp(CornerRadiusBox.Value, 0, 28);
+        ShadowOpacitySlider.Value = Math.Clamp(ShadowOpacityBox.Value, 0, 1);
+        ShadowBlurSlider.Value = Math.Clamp(ShadowBlurBox.Value, 0, 48);
+        ShadowOffsetYSlider.Value = Math.Clamp(ShadowOffsetYBox.Value, -20, 24);
+        IconSizeSlider.Value = Math.Clamp(IconSizeBox.Value, 24, 96);
+        FontSizeSlider.Value = Math.Clamp(FontSizeBox.Value, 9, 18);
+        _isLoading = false;
+        CommitNumericStyle();
+    }
+
+    private void CommitNumericStyle()
+    {
         var s = _config.Style;
         s.InfillOpacity = InfillOpacitySlider.Value;
         s.HeaderOpacity = HeaderOpacitySlider.Value;
@@ -293,6 +346,46 @@ public sealed partial class PanelSettingsFlyout : UserControl
     }
 
     private void ApplyAll_Click(object sender, RoutedEventArgs e) => _onApplyStyleToAll(_config.Style);
+
+    private async void ExportStyle_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new FileSavePicker();
+        InitializeWithWindow.Initialize(picker, _ownerHwnd);
+        picker.SuggestedFileName = $"{_config.Title}_style";
+        picker.FileTypeChoices.Add("JSON File", [".json"]);
+
+        var file = await picker.PickSaveFileAsync();
+        if (file is not null)
+        {
+            ConfigService.ExportPanelStyle(_config.Style, file.Path);
+        }
+    }
+
+    private async void ImportStyle_Click(object sender, RoutedEventArgs e)
+    {
+        var picker = new FileOpenPicker();
+        InitializeWithWindow.Initialize(picker, _ownerHwnd);
+        picker.FileTypeFilter.Add(".json");
+
+        var file = await picker.PickSingleFileAsync();
+        if (file is null) return;
+
+        var imported = ConfigService.ImportPanelStyle(file.Path);
+        if (imported is null) return;
+
+        _config.Style = imported;
+        LoadFromConfig();
+        _onAppearanceChanged();
+        _onItemsChanged();
+    }
+
+    private void ResetStyle_Click(object sender, RoutedEventArgs e)
+    {
+        _config.Style = new PanelStyleConfig();
+        LoadFromConfig();
+        _onAppearanceChanged();
+        _onItemsChanged();
+    }
 
     private void DeletePanel_Click(object sender, RoutedEventArgs e) => _onDeletePanel();
 

@@ -4,16 +4,21 @@ namespace DeskOrganizer.Interop;
 
 /// <summary>
 /// Win32 interop helpers to keep organizer panels pinned to the desktop layer (HWND_BOTTOM),
-/// hidden from Alt+Tab and the Taskbar (WS_EX_TOOLWINDOW), and resilient to Win+D.
+/// hidden from Alt+Tab and the Taskbar (WS_EX_TOOLWINDOW), borderless without the DWM top strip,
+/// and resilient to Win+D.
 /// </summary>
 public sealed class Win32WindowHelper : IDisposable
 {
+    private const int GWL_STYLE = -16;
     private const int GWL_EXSTYLE = -20;
+    private const long WS_CAPTION = 0x00C00000;
     private const int WS_EX_TOOLWINDOW = 0x00000080;
     private const int WS_EX_APPWINDOW = 0x00040000;
 
-    private const uint WM_WINDOWPOSCHANGING = 0x0046;
     private const uint WM_DESTROY = 0x0002;
+    private const uint WM_WINDOWPOSCHANGING = 0x0046;
+    private const uint WM_NCCALCSIZE = 0x0083;
+    private const uint WM_NCACTIVATE = 0x0086;
 
     private static readonly IntPtr HWND_BOTTOM = new(1);
     private static readonly IntPtr HWND_TOPMOST = new(-1);
@@ -21,7 +26,9 @@ public sealed class Win32WindowHelper : IDisposable
 
     private const uint SWP_NOSIZE = 0x0001;
     private const uint SWP_NOMOVE = 0x0002;
+    private const uint SWP_NOZORDER = 0x0004;
     private const uint SWP_NOACTIVATE = 0x0010;
+    private const uint SWP_FRAMECHANGED = 0x0020;
 
     private readonly IntPtr _hwnd;
     private readonly SUBCLASSPROC _subclassProc;
@@ -32,9 +39,10 @@ public sealed class Win32WindowHelper : IDisposable
     {
         _hwnd = hwnd;
         _subclassProc = SubclassWndProc;
-        ApplyToolWindowStyle();
+        ApplyWindowStyles();
         SetWindowSubclass(_hwnd, _subclassProc, nuint.Zero, IntPtr.Zero);
-        SendToBottom();
+        ExtendDwmFrame();
+        SetWindowPos(_hwnd, HWND_BOTTOM, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE | SWP_FRAMECHANGED);
     }
 
     public bool PinToBottom
@@ -76,16 +84,37 @@ public sealed class Win32WindowHelper : IDisposable
         }
     }
 
-    private void ApplyToolWindowStyle()
+    private void ApplyWindowStyles()
     {
+        var style = GetWindowLongPtr(_hwnd, GWL_STYLE).ToInt64();
+        style &= ~WS_CAPTION;
+        SetWindowLongPtr(_hwnd, GWL_STYLE, new IntPtr(style));
+
         var exStyle = GetWindowLongPtr(_hwnd, GWL_EXSTYLE).ToInt64();
         exStyle |= WS_EX_TOOLWINDOW;
         exStyle &= ~WS_EX_APPWINDOW;
         SetWindowLongPtr(_hwnd, GWL_EXSTYLE, new IntPtr(exStyle));
     }
 
+    private void ExtendDwmFrame()
+    {
+        var margins = new MARGINS { cxLeftWidth = -1, cxRightWidth = -1, cyTopHeight = -1, cyBottomHeight = -1 };
+        DwmExtendFrameIntoClientArea(_hwnd, ref margins);
+    }
+
     private IntPtr SubclassWndProc(IntPtr hWnd, uint uMsg, IntPtr wParam, IntPtr lParam, nuint uIdSubclass, IntPtr dwRefData)
     {
+        if (uMsg == WM_NCCALCSIZE && wParam != IntPtr.Zero)
+        {
+            // Eliminate the DWM non-client top border/white strip completely
+            return IntPtr.Zero;
+        }
+
+        if (uMsg == WM_NCACTIVATE)
+        {
+            return new IntPtr(1);
+        }
+
         if (uMsg == WM_WINDOWPOSCHANGING && _pinToBottom && lParam != IntPtr.Zero)
         {
             var pos = Marshal.PtrToStructure<WINDOWPOS>(lParam);
@@ -110,6 +139,15 @@ public sealed class Win32WindowHelper : IDisposable
     private delegate IntPtr SUBCLASSPROC(IntPtr hWnd, uint uMsg, IntPtr wParam, IntPtr lParam, nuint uIdSubclass, IntPtr dwRefData);
 
     [StructLayout(LayoutKind.Sequential)]
+    private struct MARGINS
+    {
+        public int cxLeftWidth;
+        public int cxRightWidth;
+        public int cyTopHeight;
+        public int cyBottomHeight;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
     private struct WINDOWPOS
     {
         public IntPtr hwnd;
@@ -120,6 +158,9 @@ public sealed class Win32WindowHelper : IDisposable
         public int cy;
         public uint flags;
     }
+
+    [DllImport("dwmapi.dll")]
+    private static extern int DwmExtendFrameIntoClientArea(IntPtr hWnd, ref MARGINS pMarInset);
 
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW", SetLastError = true)]
     private static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex);

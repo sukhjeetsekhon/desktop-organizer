@@ -4,7 +4,8 @@ public enum BackdropMode
 {
     Acrylic,
     Mica,
-    Solid
+    Solid,
+    Transparent
 }
 
 public enum BackgroundImageStretch

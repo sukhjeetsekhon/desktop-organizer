@@ -68,6 +68,8 @@ public sealed partial class FrameWindow : Window
     private PointInt32 _dragStartWindowPos;
     private double _expandedHeight;
     private bool _hoverExpanded;
+    private bool _isSettingsFlyoutOpen;
+    private bool _isInternalVirtualDrag;
 
     public FrameWindow(
         PanelConfig config,
@@ -148,7 +150,7 @@ public sealed partial class FrameWindow : Window
         }
 
         var targetHeight = _config.IsRolledUp ? GetCollapsedPixelHeight() : (int)_config.Height;
-        SetRolledUpVisualState(_config.IsRolledUp);
+        SetRolledUpVisualState(_config.IsRolledUp, animate: false);
         AppWindow.MoveAndResize(new RectInt32(
             (int)_config.X,
             (int)_config.Y,
@@ -202,7 +204,7 @@ public sealed partial class FrameWindow : Window
     private int GetCollapsedPixelHeight()
     {
         var shadowMargin = _config.Style.ShadowEnabled ? 20.0 : 0.0;
-        var logicalHeight = 36.0 + (_config.Style.BorderThickness * 2.0) + shadowMargin + 4.0;
+        var logicalHeight = 42.0 + (_config.Style.BorderThickness * 2.0) + shadowMargin + 4.0;
         return (int)Math.Ceiling(logicalHeight * GetDpiScale());
     }
 
@@ -226,6 +228,7 @@ public sealed partial class FrameWindow : Window
         {
             BackdropMode.Acrylic => new DesktopAcrylicBackdrop(),
             BackdropMode.Mica => new MicaBackdrop(),
+            BackdropMode.Transparent => new TransparentBackdrop(),
             _ => null
         };
 
@@ -313,6 +316,10 @@ public sealed partial class FrameWindow : Window
         nav.BackStack.Push(current);
         nav.ForwardStack.Clear();
         nav.CurrentPath = targetPath;
+        if (string.IsNullOrWhiteSpace(targetPath) && !_config.KeepForwardHistoryAtRoot)
+        {
+            nav.ForwardStack.Clear();
+        }
         LoadActiveTabItems();
     }
 
@@ -324,8 +331,16 @@ public sealed partial class FrameWindow : Window
         var nav = GetNavState(tab);
         if (nav.BackStack.Count == 0) return;
 
-        nav.ForwardStack.Push(nav.CurrentPath);
-        nav.CurrentPath = nav.BackStack.Pop();
+        var next = nav.BackStack.Pop();
+        if (string.IsNullOrWhiteSpace(next) && !_config.KeepForwardHistoryAtRoot)
+        {
+            nav.ForwardStack.Clear();
+        }
+        else
+        {
+            nav.ForwardStack.Push(nav.CurrentPath);
+        }
+        nav.CurrentPath = next;
         LoadActiveTabItems();
     }
 
@@ -869,6 +884,7 @@ public sealed partial class FrameWindow : Window
 
     private void ItemsGrid_DragOver(object sender, DragEventArgs e)
     {
+        if (_isInternalVirtualDrag) return;
         if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
 
         var tab = GetActiveTab();
@@ -881,6 +897,7 @@ public sealed partial class FrameWindow : Window
 
     private async void ItemsGrid_Drop(object sender, DragEventArgs e)
     {
+        if (_isInternalVirtualDrag) return;
         if (!e.DataView.Contains(StandardDataFormats.StorageItems)) return;
         var tab = GetActiveTab();
         if (tab is null) return;
@@ -896,6 +913,15 @@ public sealed partial class FrameWindow : Window
 
     private void ItemsGrid_DragItemsStarting(object sender, DragItemsStartingEventArgs e)
     {
+        var tab = GetActiveTab();
+        var nav = tab is not null ? GetNavState(tab) : null;
+        if (tab?.TabType == TabType.VirtualGroup && string.IsNullOrWhiteSpace(nav?.CurrentPath))
+        {
+            _isInternalVirtualDrag = true;
+            return;
+        }
+
+        _isInternalVirtualDrag = false;
         var paths = e.Items
             .OfType<FrameItemViewModel>()
             .Select(x => x.Path)
@@ -921,6 +947,23 @@ public sealed partial class FrameWindow : Window
                 deferral.Complete();
             }
         });
+    }
+
+    private void ItemsGrid_DragItemsCompleted(ListViewBase sender, DragItemsCompletedEventArgs args)
+    {
+        if (!_isInternalVirtualDrag) return;
+        _isInternalVirtualDrag = false;
+
+        var tab = GetActiveTab();
+        if (tab?.TabType != TabType.VirtualGroup) return;
+
+        tab.Items.Clear();
+        for (var i = 0; i < _items.Count; i++)
+        {
+            _items[i].Model.SortOrder = i;
+            tab.Items.Add(_items[i].Model);
+        }
+        _onConfigChanged();
     }
 
     #endregion
@@ -958,6 +1001,7 @@ public sealed partial class FrameWindow : Window
 
     private void RootContainer_PointerExited(object sender, PointerRoutedEventArgs e)
     {
+        if (_isSettingsFlyoutOpen) return;
         if (_hoverExpanded && _config.IsRolledUp)
         {
             _hoverExpanded = false;
@@ -966,7 +1010,7 @@ public sealed partial class FrameWindow : Window
         }
     }
 
-    private void SetRolledUpVisualState(bool collapsed)
+    private void SetRolledUpVisualState(bool collapsed, bool animate = true)
     {
         var vis = collapsed ? Visibility.Collapsed : Visibility.Visible;
         TabStripRow.Visibility = vis;
@@ -976,6 +1020,28 @@ public sealed partial class FrameWindow : Window
             SearchBar.Visibility = Visibility.Collapsed;
             BreadcrumbBar.Visibility = Visibility.Collapsed;
         }
+
+        var targetAngle = collapsed ? 180.0 : 0.0;
+        if (!animate)
+        {
+            RollUpChevronRotate.Angle = targetAngle;
+            return;
+        }
+
+        var anim = new Microsoft.UI.Xaml.Media.Animation.DoubleAnimation
+        {
+            To = targetAngle,
+            Duration = new Duration(TimeSpan.FromMilliseconds(180)),
+            EasingFunction = new Microsoft.UI.Xaml.Media.Animation.CubicEase
+            {
+                EasingMode = Microsoft.UI.Xaml.Media.Animation.EasingMode.EaseOut
+            }
+        };
+        var sb = new Microsoft.UI.Xaml.Media.Animation.Storyboard();
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTarget(anim, RollUpChevronRotate);
+        Microsoft.UI.Xaml.Media.Animation.Storyboard.SetTargetProperty(anim, "Angle");
+        sb.Children.Add(anim);
+        sb.Begin();
     }
 
     private void BackNavButton_Click(object sender, RoutedEventArgs e) => GoBack();
@@ -1069,6 +1135,8 @@ public sealed partial class FrameWindow : Window
     private void SettingsButton_Click(object sender, RoutedEventArgs e)
     {
         var flyout = new Flyout();
+        flyout.Opened += (_, _) => _isSettingsFlyoutOpen = true;
+        flyout.Closed += (_, _) => _isSettingsFlyoutOpen = false;
         var panelSettings = new PanelSettingsFlyout(
             _config,
             _presetService,

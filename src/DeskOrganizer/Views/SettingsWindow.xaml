@@ -8,7 +8,7 @@
     Title="DeskOrganizer Settings">
 
     <ScrollViewer Padding="24">
-        <StackPanel Spacing="16" MaxWidth="480">
+        <StackPanel x:Name="RootStack" Spacing="16" MaxWidth="500">
             <TextBlock Text="DeskOrganizer Settings" FontSize="22" FontWeight="SemiBold" />
 
             <StackPanel Spacing="8">
@@ -16,7 +16,14 @@
                 <ToggleSwitch x:Name="StartupToggle" Header="Run on Windows Startup" Toggled="Setting_Changed" />
                 <ToggleSwitch x:Name="DoubleClickToggle" Header="Double-click empty Desktop to hide/show all panels" Toggled="Setting_Changed" />
                 <ToggleSwitch x:Name="SnapToggle" Header="Magnetic edge snapping between panels" Toggled="Setting_Changed" />
-                <Slider x:Name="SnapThresholdSlider" Header="Snap Threshold (px)" StepFrequency="1" ValueChanged="SnapSlider_Changed" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="86" />
+                    </Grid.ColumnDefinitions>
+                    <Slider x:Name="SnapThresholdSlider" Grid.Column="0" Header="Snap Threshold (px)" StepFrequency="1" ValueChanged="SnapSlider_Changed" />
+                    <NumberBox x:Name="SnapThresholdBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="1" SpinButtonPlacementMode="Compact" ValueChanged="SnapNumberBox_Changed" />
+                </Grid>
             </StackPanel>
 
             <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
@@ -33,6 +40,28 @@
                     FontSize="12"
                     Opacity="0.7"
                     TextWrapping="Wrap" />
+            </StackPanel>
+
+            <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
+
+            <StackPanel Spacing="8">
+                <TextBlock Text="Backup, Import &amp; Reset" FontSize="14" FontWeight="SemiBold" Opacity="0.8" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button Grid.Column="0" Content="Export All Settings (JSON)..." HorizontalAlignment="Stretch" Click="ExportAll_Click" />
+                    <Button Grid.Column="1" Content="Import Settings (JSON)..." HorizontalAlignment="Stretch" Click="ImportAll_Click" />
+                </Grid>
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button Grid.Column="0" Content="Reset Global Settings" HorizontalAlignment="Stretch" Click="ResetGlobal_Click" />
+                    <Button Grid.Column="1" Content="Factory Reset Everything..." HorizontalAlignment="Stretch" Foreground="#F87171" Click="FactoryReset_Click" />
+                </Grid>
             </StackPanel>
 
             <Border Height="1" Background="#22FFFFFF" Margin="0,4" />

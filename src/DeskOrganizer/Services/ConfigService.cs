@@ -73,7 +73,31 @@ public sealed class ConfigService
         File.Move(tempPath, _configPath, overwrite: true);
     }
 
-    private static AppConfig CreateDefaultConfig()
+    public static void ExportConfig(AppConfig config, string filePath)
+    {
+        var json = JsonSerializer.Serialize(config, JsonOptions);
+        File.WriteAllText(filePath, json);
+    }
+
+    public static AppConfig? ImportConfig(string filePath)
+    {
+        var json = File.ReadAllText(filePath);
+        return JsonSerializer.Deserialize<AppConfig>(json, JsonOptions);
+    }
+
+    public static void ExportPanelStyle(PanelStyleConfig style, string filePath)
+    {
+        var json = JsonSerializer.Serialize(style, JsonOptions);
+        File.WriteAllText(filePath, json);
+    }
+
+    public static PanelStyleConfig? ImportPanelStyle(string filePath)
+    {
+        var json = File.ReadAllText(filePath);
+        return JsonSerializer.Deserialize<PanelStyleConfig>(json, JsonOptions);
+    }
+
+    public static AppConfig CreateDefaultConfig()
     {
         var desktopPath = Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory);
         var downloadsPath = Path.Combine(

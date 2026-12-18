@@ -164,6 +164,24 @@ public sealed class FrameManager : IDisposable
 
     public void SaveConfig() => _configService.Save(_config);
 
+    public void ReloadAllPanels(AppConfig newConfig)
+    {
+        _config.RunOnStartup = newConfig.RunOnStartup;
+        _config.DoubleClickDesktopToToggle = newConfig.DoubleClickDesktopToToggle;
+        _config.MagneticSnapping = newConfig.MagneticSnapping;
+        _config.SnapThreshold = newConfig.SnapThreshold;
+        _config.PeekHotkey = newConfig.PeekHotkey;
+        _config.ToggleAllHotkey = newConfig.ToggleAllHotkey;
+        _config.ActivePageIndex = newConfig.ActivePageIndex;
+        _config.PanelsHidden = newConfig.PanelsHidden;
+        _config.Panels = newConfig.Panels;
+        _config.Presets = newConfig.Presets;
+
+        CloseAll();
+        InitializePanels();
+        SaveConfig();
+    }
+
     public void CloseAll()
     {
         foreach (var win in _windows.ToList())

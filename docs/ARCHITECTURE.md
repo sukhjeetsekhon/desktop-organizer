@@ -29,12 +29,13 @@ A lightweight, highly customizable Windows desktop organizer inspired by **DeskF
 - **Subfolder Search:** Searches **Active Tab + Subfolders** by default, with a quick toggle to search **All Tabs in the Panel**. Subfolder matches display their relative path subtitle.
 
 ### Per-Panel Live Customization (`⚙` Gear Flyout)
-Each panel has a header gear icon opening a live-preview customization drawer (with reusable **Style Presets**):
-- **Infill & Backdrop:** Solid color, Acrylic/Mica tint, infill opacity, and **Custom Background Image** (PNG/JPG/GIF with stretch mode & overlay tint/opacity).
-- **Border & Shape:** Border color, thickness, and corner radius.
+Each panel has a header gear icon opening a live-preview customization drawer (with reusable **Style Presets**, **JSON Export/Import**, and **Reset to Default**):
+- **Infill & Backdrop:** `Acrylic`, `Mica`, `Solid`, or `Transparent` (true per-pixel see-through to Desktop wallpaper/windows via `TransparentBackdrop`), infill opacity, and **Custom Background Image** (PNG/JPG/GIF/WebP with stretch mode & overlay tint/opacity).
+- **Direct Numeric Inputs:** Every slider includes a synchronized `NumberBox` for exact value entry.
+- **Border & Shape:** Border color, thickness, and corner radius, with `WM_NCCALCSIZE` + `DwmExtendFrameIntoClientArea` removing the DWM top strip.
 - **Custom Shadow:** Composition `DropShadow` with customizable color, blur radius, opacity, and X/Y offset.
-- **Layout & Typography:** Icon size (`Ctrl+Scroll` or slider), grid spacing, label font/color, show/hide file extensions, and show/hide hidden files.
-- **Behavior:** Magnetic edge snapping, position/size locking, collapse/roll-up, **Roll-up on hover**, and desktop double-click / hotkey to hide/show all panels.
+- **Layout & Typography:** Icon size (`Ctrl+Scroll` or slider/input), grid spacing, label font/color, show/hide file extensions, and show/hide hidden files.
+- **Behavior:** Magnetic edge snapping, position/size locking, animated collapse/roll-up chevron, **Roll-up on hover**, **Keep Forward history at root** option, and desktop double-click / hotkey to hide/show all panels.
 
 ### Windows Shell & Drag-and-Drop
 - **Shell Integration:** Real system icons & thumbnails (`IShellItemImageFactory`), native right-click Explorer context menu (`IContextMenu`), and double-click launch.

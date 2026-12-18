@@ -29,6 +29,7 @@ public sealed class PanelConfig
     public bool IsRolledUp { get; set; } = false;
     public bool RollUpOnHover { get; set; } = false;
     public bool BringToFront { get; set; } = false;
+    public bool KeepForwardHistoryAtRoot { get; set; } = false;
     public SubfolderNavMode SubfolderNavMode { get; set; } = SubfolderNavMode.NavigateInTab;
 
     // Tabs & Active Tab

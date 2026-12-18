@@ -27,7 +27,7 @@
 
             <Grid>
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="36" />
+                    <RowDefinition Height="40" />
                     <RowDefinition Height="34" />
                     <RowDefinition Height="Auto" />
                     <RowDefinition Height="Auto" />
@@ -89,7 +89,11 @@
                             BorderThickness="0"
                             Padding="6,4"
                             ToolTipService.ToolTip="Collapse / Expand">
-                            <FontIcon Glyph="&#xE70E;" FontSize="12" Foreground="#D0D0D5" />
+                            <FontIcon Glyph="&#xE70E;" FontSize="12" Foreground="#D0D0D5">
+                                <FontIcon.RenderTransform>
+                                    <RotateTransform x:Name="RollUpChevronRotate" CenterX="6" CenterY="6" Angle="0" />
+                                </FontIcon.RenderTransform>
+                            </FontIcon>
                         </Button>
                         <Button
                             x:Name="SettingsButton"
@@ -262,6 +266,7 @@
                         DragOver="ItemsGrid_DragOver"
                         Drop="ItemsGrid_Drop"
                         DragItemsStarting="ItemsGrid_DragItemsStarting"
+                        DragItemsCompleted="ItemsGrid_DragItemsCompleted"
                         DoubleTapped="ItemsGrid_DoubleTapped"
                         RightTapped="ItemsGrid_RightTapped">
                         <GridView.ItemTemplate>

@@ -5,9 +5,9 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     mc:Ignorable="d"
-    Width="330">
+    Width="360">
 
-    <ScrollViewer MaxHeight="520" VerticalScrollBarVisibility="Auto" Padding="4,0,10,4">
+    <ScrollViewer MaxHeight="540" VerticalScrollBarVisibility="Auto" Padding="4,0,10,4">
         <StackPanel Spacing="12">
             <TextBlock Text="Customize Panel" FontSize="15" FontWeight="SemiBold" />
 
@@ -19,13 +19,14 @@
                 <ToggleSwitch x:Name="TopmostToggle" Header="Keep Above Windows" Toggled="Behavior_Changed" />
                 <ToggleSwitch x:Name="RollHoverToggle" Header="Roll Up on Hover" Toggled="Behavior_Changed" />
                 <ToggleSwitch x:Name="NavInTabToggle" Header="Open Subfolders Inside Tab" Toggled="Behavior_Changed" />
+                <ToggleSwitch x:Name="KeepHistoryToggle" Header="Keep Forward History at Root Folder" Toggled="Behavior_Changed" />
             </StackPanel>
 
             <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
 
-            <!-- Style Presets -->
+            <!-- Style Presets & Export/Import -->
             <StackPanel Spacing="6">
-                <TextBlock Text="Style Presets" FontSize="12" FontWeight="SemiBold" Opacity="0.7" />
+                <TextBlock Text="Style Presets &amp; JSON" FontSize="12" FontWeight="SemiBold" Opacity="0.7" />
                 <Grid ColumnSpacing="6">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -43,6 +44,15 @@
                     <Button Grid.Column="1" Content="Save" Click="SavePreset_Click" />
                 </Grid>
                 <Button Content="Apply This Style to All Panels" HorizontalAlignment="Stretch" Click="ApplyAll_Click" />
+                <Grid ColumnSpacing="6">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <Button Grid.Column="0" Content="Export Style JSON..." HorizontalAlignment="Stretch" Click="ExportStyle_Click" />
+                    <Button Grid.Column="1" Content="Import Style JSON..." HorizontalAlignment="Stretch" Click="ImportStyle_Click" />
+                </Grid>
+                <Button Content="Reset Panel Style to Default" HorizontalAlignment="Stretch" Click="ResetStyle_Click" />
             </StackPanel>
 
             <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
@@ -54,6 +64,7 @@
                     <ComboBoxItem Content="Acrylic" Tag="Acrylic" />
                     <ComboBoxItem Content="Mica" Tag="Mica" />
                     <ComboBoxItem Content="Solid" Tag="Solid" />
+                    <ComboBoxItem Content="Transparent (See-Through)" Tag="Transparent" />
                 </ComboBox>
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
@@ -63,7 +74,14 @@
                     <TextBox x:Name="InfillColorBox" Header="Infill Color (#RRGGBB)" TextChanged="ColorBox_TextChanged" />
                     <Button x:Name="InfillColorBtn" Grid.Column="1" VerticalAlignment="Bottom" Width="36" Height="32" Click="ColorPickerBtn_Click" Tag="Infill" />
                 </Grid>
-                <Slider x:Name="InfillOpacitySlider" Header="Infill Opacity" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="82" />
+                    </Grid.ColumnDefinitions>
+                    <Slider x:Name="InfillOpacitySlider" Grid.Column="0" Header="Infill Opacity" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
+                    <NumberBox x:Name="InfillOpacityBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="0.05" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                </Grid>
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
@@ -72,7 +90,14 @@
                     <TextBox x:Name="HeaderColorBox" Header="Header Color (#RRGGBB)" TextChanged="ColorBox_TextChanged" />
                     <Button x:Name="HeaderColorBtn" Grid.Column="1" VerticalAlignment="Bottom" Width="36" Height="32" Click="ColorPickerBtn_Click" Tag="Header" />
                 </Grid>
-                <Slider x:Name="HeaderOpacitySlider" Header="Header Opacity" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="82" />
+                    </Grid.ColumnDefinitions>
+                    <Slider x:Name="HeaderOpacitySlider" Grid.Column="0" Header="Header Opacity" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
+                    <NumberBox x:Name="HeaderOpacityBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="0.05" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                </Grid>
             </StackPanel>
 
             <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
@@ -94,7 +119,14 @@
                     <ComboBoxItem Content="Stretch" Tag="Fill" />
                     <ComboBoxItem Content="Center (None)" Tag="None" />
                 </ComboBox>
-                <Slider x:Name="ImageOpacitySlider" Header="Image Opacity" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="82" />
+                    </Grid.ColumnDefinitions>
+                    <Slider x:Name="ImageOpacitySlider" Grid.Column="0" Header="Image Opacity" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
+                    <NumberBox x:Name="ImageOpacityBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="0.05" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                </Grid>
             </StackPanel>
 
             <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
@@ -110,8 +142,22 @@
                     <TextBox x:Name="BorderColorBox" Header="Border Color (#AARRGGBB)" TextChanged="ColorBox_TextChanged" />
                     <Button x:Name="BorderColorBtn" Grid.Column="1" VerticalAlignment="Bottom" Width="36" Height="32" Click="ColorPickerBtn_Click" Tag="Border" />
                 </Grid>
-                <Slider x:Name="BorderThicknessSlider" Header="Border Thickness" StepFrequency="0.5" ValueChanged="StyleSlider_Changed" />
-                <Slider x:Name="CornerRadiusSlider" Header="Corner Radius" StepFrequency="1" ValueChanged="StyleSlider_Changed" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="82" />
+                    </Grid.ColumnDefinitions>
+                    <Slider x:Name="BorderThicknessSlider" Grid.Column="0" Header="Border Thickness" StepFrequency="0.5" ValueChanged="StyleSlider_Changed" />
+                    <NumberBox x:Name="BorderThicknessBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="0.5" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                </Grid>
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="82" />
+                    </Grid.ColumnDefinitions>
+                    <Slider x:Name="CornerRadiusSlider" Grid.Column="0" Header="Corner Radius" StepFrequency="1" ValueChanged="StyleSlider_Changed" />
+                    <NumberBox x:Name="CornerRadiusBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="1" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                </Grid>
             </StackPanel>
 
             <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
@@ -128,9 +174,30 @@
                     <TextBox x:Name="ShadowColorBox" Header="Shadow Color (#RRGGBB)" TextChanged="ColorBox_TextChanged" />
                     <Button x:Name="ShadowColorBtn" Grid.Column="1" VerticalAlignment="Bottom" Width="36" Height="32" Click="ColorPickerBtn_Click" Tag="Shadow" />
                 </Grid>
-                <Slider x:Name="ShadowOpacitySlider" Header="Shadow Opacity" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
-                <Slider x:Name="ShadowBlurSlider" Header="Shadow Blur Radius" StepFrequency="1" ValueChanged="StyleSlider_Changed" />
-                <Slider x:Name="ShadowOffsetYSlider" Header="Shadow Vertical Offset" StepFrequency="1" ValueChanged="StyleSlider_Changed" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="82" />
+                    </Grid.ColumnDefinitions>
+                    <Slider x:Name="ShadowOpacitySlider" Grid.Column="0" Header="Shadow Opacity" StepFrequency="0.02" ValueChanged="StyleSlider_Changed" />
+                    <NumberBox x:Name="ShadowOpacityBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="0.05" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                </Grid>
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="82" />
+                    </Grid.ColumnDefinitions>
+                    <Slider x:Name="ShadowBlurSlider" Grid.Column="0" Header="Shadow Blur Radius" StepFrequency="1" ValueChanged="StyleSlider_Changed" />
+                    <NumberBox x:Name="ShadowBlurBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="1" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                </Grid>
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="82" />
+                    </Grid.ColumnDefinitions>
+                    <Slider x:Name="ShadowOffsetYSlider" Grid.Column="0" Header="Shadow Vertical Offset" StepFrequency="1" ValueChanged="StyleSlider_Changed" />
+                    <NumberBox x:Name="ShadowOffsetYBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="1" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                </Grid>
             </StackPanel>
 
             <Border Height="1" Background="#22FFFFFF" Margin="0,4" />
@@ -138,8 +205,22 @@
             <!-- Layout & Typography -->
             <StackPanel Spacing="6">
                 <TextBlock Text="Layout &amp; Files" FontSize="12" FontWeight="SemiBold" Opacity="0.7" />
-                <Slider x:Name="IconSizeSlider" Header="Icon Size" StepFrequency="2" ValueChanged="StyleSlider_Changed" />
-                <Slider x:Name="FontSizeSlider" Header="Label Font Size" StepFrequency="0.5" ValueChanged="StyleSlider_Changed" />
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="82" />
+                    </Grid.ColumnDefinitions>
+                    <Slider x:Name="IconSizeSlider" Grid.Column="0" Header="Icon Size" StepFrequency="2" ValueChanged="StyleSlider_Changed" />
+                    <NumberBox x:Name="IconSizeBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="2" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                </Grid>
+                <Grid ColumnSpacing="8">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="82" />
+                    </Grid.ColumnDefinitions>
+                    <Slider x:Name="FontSizeSlider" Grid.Column="0" Header="Label Font Size" StepFrequency="0.5" ValueChanged="StyleSlider_Changed" />
+                    <NumberBox x:Name="FontSizeBox" Grid.Column="1" VerticalAlignment="Bottom" SmallChange="0.5" SpinButtonPlacementMode="Compact" ValueChanged="StyleNumberBox_Changed" />
+                </Grid>
                 <Grid ColumnSpacing="8">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />

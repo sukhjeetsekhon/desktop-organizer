@@ -18,7 +18,7 @@ internal static class Program
         await RunTest("SearchService: Subfolder, Regex, AllTabs, Hidden", TestSearchServiceAsync);
         await RunTest("DragDropService: VirtualGroup & FolderPortal Drop", TestDragDropServiceAsync);
         await RunTest("FolderWatcherService: Debounced File Creation", TestFolderWatcherAsync);
-        await RunTest("ConfigService: Load & PanelStyleConfig Clone", TestConfigAndStyleClone);
+        await RunTest("ConfigService: Load, Clone & JSON Export/Import", TestConfigAndStyleClone);
 
         Console.WriteLine($"\nSummary: {_passed} passed, {_failed} failed.");
         return _failed == 0 ? 0 : 1;
@@ -189,10 +189,28 @@ internal static class Program
         var loaded = svc.Load();
         Assert(loaded.Panels.Count >= 1, "ConfigService.Load should return at least 1 panel");
 
-        var s1 = new PanelStyleConfig { ShadowColor = "#FF00FF", ShadowBlurRadius = 30 };
+        var s1 = new PanelStyleConfig { ShadowColor = "#FF00FF", ShadowBlurRadius = 30, BackdropMode = BackdropMode.Transparent };
         var s2 = s1.Clone();
         s2.ShadowColor = "#000000";
         Assert(s1.ShadowColor == "#FF00FF", "PanelStyleConfig.Clone should be independent");
+
+        var tmpStyle = Path.Combine(Path.GetTempPath(), $"style_{Guid.NewGuid():N}.json");
+        var tmpCfg = Path.Combine(Path.GetTempPath(), $"cfg_{Guid.NewGuid():N}.json");
+        try
+        {
+            ConfigService.ExportPanelStyle(s1, tmpStyle);
+            var importedStyle = ConfigService.ImportPanelStyle(tmpStyle);
+            Assert(importedStyle is not null && importedStyle.BackdropMode == BackdropMode.Transparent && importedStyle.ShadowBlurRadius == 30, "PanelStyle JSON roundtrip failed");
+
+            ConfigService.ExportConfig(loaded, tmpCfg);
+            var importedCfg = ConfigService.ImportConfig(tmpCfg);
+            Assert(importedCfg is not null && importedCfg.Panels.Count == loaded.Panels.Count, "AppConfig JSON roundtrip failed");
+        }
+        finally
+        {
+            if (File.Exists(tmpStyle)) File.Delete(tmpStyle);
+            if (File.Exists(tmpCfg)) File.Delete(tmpCfg);
+        }
         return Task.CompletedTask;
     }
 }
