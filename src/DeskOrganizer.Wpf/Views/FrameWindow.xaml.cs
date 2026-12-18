@@ -749,9 +749,25 @@ public partial class FrameWindow : Window
             _settingsWin.Closed += (_, _) => _settingsWin = null;
         }
         else _settingsWin.RefreshFromConfig();
-        _settingsWin.Left = Math.Min(Left + Width + 8, SystemParameters.WorkArea.Right - _settingsWin.Width);
-        _settingsWin.Top = Math.Max(SystemParameters.WorkArea.Top, Math.Min(Top, SystemParameters.WorkArea.Bottom - 540));
-        _settingsWin.Show(); _settingsWin.Activate();
+        var screen = Forms.Screen.FromHandle(_hwnd);
+        var dpiScale = VisualTreeHelper.GetDpi(this);
+        var waLeft = screen.WorkingArea.Left / dpiScale.DpiScaleX;
+        var waTop = screen.WorkingArea.Top / dpiScale.DpiScaleY;
+        var waRight = screen.WorkingArea.Right / dpiScale.DpiScaleX;
+        var waBottom = screen.WorkingArea.Bottom / dpiScale.DpiScaleY;
+
+        var winW = _settingsWin.ActualWidth > 0 ? _settingsWin.ActualWidth : _settingsWin.Width;
+        var winH = _settingsWin.ActualHeight > 0 ? _settingsWin.ActualHeight : _settingsWin.Height;
+
+        var targetLeft = Left + Width + 8;
+        if (targetLeft + winW > waRight)
+        {
+            targetLeft = Left - winW - 8;
+        }
+        _settingsWin.Left = Math.Clamp(targetLeft, waLeft, Math.Max(waLeft, waRight - winW));
+        _settingsWin.Top = Math.Clamp(Top, waTop, Math.Max(waTop, waBottom - winH));
+        _settingsWin.Show();
+        _settingsWin.Activate();
     }
 
     private void AddTabBtn_Click(object s, RoutedEventArgs e)
