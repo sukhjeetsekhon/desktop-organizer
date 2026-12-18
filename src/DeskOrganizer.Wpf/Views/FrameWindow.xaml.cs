@@ -542,8 +542,8 @@ public partial class FrameWindow : Window
                 if (tab.FreeformPositions.TryGetValue(item.Path, out var pos)) { x = pos.X; y = pos.Y; }
                 else { x = (i % cols) * cellW + 8; y = (i / cols) * cellH + 8; }
                 Canvas.SetLeft(tile, x); Canvas.SetTop(tile, y);
-                maxRight = Math.Max(maxRight, x + tileW + 24);
-                maxBottom = Math.Max(maxBottom, y + iconSz + fontSz * 3.5 + 32);
+                maxRight = Math.Max(maxRight, x + tileW + 120);
+                maxBottom = Math.Max(maxBottom, y + iconSz + fontSz * 3.5 + 120);
 
                 bool dragging = false; MediaPoint startPt = default; double sx = x, sy = y;
                 tile.PreviewMouseLeftButtonDown += (_, e) =>
@@ -557,8 +557,27 @@ public partial class FrameWindow : Window
                 {
                     if (!dragging) return;
                     var p = e.GetPosition(FreeformCanvas);
-                    Canvas.SetLeft(tile, Math.Max(0, sx + p.X - startPt.X));
-                    Canvas.SetTop(tile, Math.Max(0, sy + p.Y - startPt.Y));
+                    var nx = Math.Max(0, sx + p.X - startPt.X);
+                    var ny = Math.Max(0, sy + p.Y - startPt.Y);
+                    Canvas.SetLeft(tile, nx);
+                    Canvas.SetTop(tile, ny);
+
+                    var neededW = nx + tileW + 120;
+                    var neededH = ny + iconSz + fontSz * 3.5 + 120;
+                    if (double.IsNaN(FreeformCanvas.Width) || neededW > FreeformCanvas.Width)
+                        FreeformCanvas.Width = neededW;
+                    if (double.IsNaN(FreeformCanvas.Height) || neededH > FreeformCanvas.Height)
+                        FreeformCanvas.Height = neededH;
+
+                    var vp = e.GetPosition(FreeformScroll);
+                    if (vp.Y > FreeformScroll.ViewportHeight - 24)
+                        FreeformScroll.ScrollToVerticalOffset(FreeformScroll.VerticalOffset + 12);
+                    else if (vp.Y < 16)
+                        FreeformScroll.ScrollToVerticalOffset(Math.Max(0, FreeformScroll.VerticalOffset - 12));
+                    if (vp.X > FreeformScroll.ViewportWidth - 24)
+                        FreeformScroll.ScrollToHorizontalOffset(FreeformScroll.HorizontalOffset + 12);
+                    else if (vp.X < 16)
+                        FreeformScroll.ScrollToHorizontalOffset(Math.Max(0, FreeformScroll.HorizontalOffset - 12));
                 };
                 tile.PreviewMouseLeftButtonUp += (_, _) =>
                 {
@@ -571,6 +590,8 @@ public partial class FrameWindow : Window
                         Canvas.SetLeft(tile, fx); Canvas.SetTop(tile, fy);
                     }
                     tab.FreeformPositions[item.Path] = new ItemPosition { X = fx, Y = fy };
+                    FreeformCanvas.Width = Math.Max(FreeformCanvas.Width, fx + tileW + 120);
+                    FreeformCanvas.Height = Math.Max(FreeformCanvas.Height, fy + iconSz + fontSz * 3.5 + 120);
                     _save();
                 };
                 FreeformCanvas.Children.Add(tile);
